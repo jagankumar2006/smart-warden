@@ -1,7 +1,11 @@
 const mysql = require('mysql2/promise');
 
+const dbUrl = process.env.DATABASE_URL || process.env.LOCAL_DATABASE_URL;
+const useSsl = Boolean(dbUrl && (dbUrl.includes('tidbcloud.com') || dbUrl.includes('sslaccept=')));
+
 const pool = mysql.createPool({
-  uri: process.env.DATABASE_URL || process.env.LOCAL_DATABASE_URL,
+  uri: dbUrl,
+  ...(useSsl ? { ssl: { minVersion: 'TLSv1.2', rejectUnauthorized: true } } : {}),
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0,
