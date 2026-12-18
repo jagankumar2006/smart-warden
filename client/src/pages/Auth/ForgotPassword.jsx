@@ -80,7 +80,7 @@ const ForgotPassword = () => {
                     type="email"
                     {...register('email')}
                     className={`input-field pl-10 ${errors.email ? 'border-red-500' : ''}`}
-                    placeholder="student@university.edu"
+                    placeholder="arjun.cs23@college.edu"
                   />
                 </div>
                 {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email.message}</p>}
@@ -89,7 +89,7 @@ const ForgotPassword = () => {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full btn-primary py-3 shadow-lg shadow-primary-500/30 font-semibold"
+                className="w-full btn-primary py-3 font-semibold"
               >
                 {isSubmitting ? 'Sending...' : 'Send Reset Link'}
               </button>

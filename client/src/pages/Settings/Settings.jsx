@@ -134,7 +134,7 @@ const Settings = () => {
             
             <div className="flex items-center space-x-6 mb-8">
               <div 
-                className="relative w-24 h-24 rounded-full bg-gradient-to-br from-primary-500 to-purple-600 flex items-center justify-center text-white text-3xl font-bold shadow-lg cursor-pointer overflow-hidden group"
+                className="relative w-24 h-24 rounded-full bg-primary-600 flex items-center justify-center text-white text-3xl font-bold shadow-sm cursor-pointer overflow-hidden group"
                 onClick={() => fileInputRef.current.click()}
               >
                 {user.profile_image ? (
@@ -218,7 +218,7 @@ const Settings = () => {
                       type="text" 
                       {...register('phone_number')}
                       className={`input-field pl-10 ${errors.phone_number ? 'border-red-500' : ''}`}
-                      placeholder="+1 234 567 890"
+                      placeholder="+91 98400 12345"
                     />
                   </div>
                   {errors.phone_number && <p className="text-red-500 text-xs mt-1">{errors.phone_number.message}</p>}
@@ -231,7 +231,7 @@ const Settings = () => {
                       type="text" 
                       {...register('emergency_contact')}
                       className={`input-field pl-10 ${errors.emergency_contact ? 'border-red-500' : ''}`}
-                      placeholder="+1 987 654 321"
+                      placeholder="+91 98400 54321"
                     />
                   </div>
                   {errors.emergency_contact && <p className="text-red-500 text-xs mt-1">{errors.emergency_contact.message}</p>}

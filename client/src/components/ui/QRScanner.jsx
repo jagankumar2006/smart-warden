@@ -47,7 +47,7 @@ const QRScanner = ({ fps = 10, qrbox = 250, aspectRatio = 1.0, disableFlip = fal
           border: none !important;
         }
         #html5qr-code-full-region button {
-          background-color: #6366f1;
+          background-color: #0d9488;
           color: white;
           border: none;
           padding: 8px 16px;

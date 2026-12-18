@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Lock, Mail, User, Building, ShieldCheck } from 'lucide-react';
+import { KeyRound, Mail, GraduationCap, Building2, DoorClosed, ShieldCheck } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -72,41 +72,41 @@ const Register = () => {
         className="max-w-md w-full glass-card p-8 rounded-2xl"
       >
         <div className="text-center mb-8">
-          <div className="w-16 h-16 mx-auto bg-gradient-to-br from-primary-500 to-purple-600 rounded-2xl flex items-center justify-center mb-4 shadow-lg shadow-primary-500/30">
-            <ShieldCheck size={32} className="text-white" />
+          <div className="w-14 h-14 mx-auto bg-primary-600 rounded-xl flex items-center justify-center mb-4 shadow-sm">
+            <ShieldCheck size={28} className="text-white" />
           </div>
-          <h2 className="text-3xl font-bold text-gray-900 dark:text-white">Create Account</h2>
-          <p className="text-gray-500 dark:text-gray-400 mt-2">Join Smart Warden today</p>
+          <h2 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white">Create Student Account</h2>
+          <p className="text-zinc-500 dark:text-zinc-400 mt-1.5 text-sm">Register for Hostel Gate Pass Access</p>
         </div>
 
         <form onSubmit={handleSubmit(onRegister)} className="space-y-4">
           <div>
             <div className="relative">
-              <User className="absolute left-3 top-3 text-gray-400" size={20} />
+              <GraduationCap className="absolute left-3 top-3 text-zinc-400" size={20} />
               <input 
                 type="text" 
                 {...register('name')}
                 className={`input-field pl-10 ${errors.name ? 'border-red-500' : ''}`}
-                placeholder="Full Name"
+                placeholder="e.g. Arjun Kumar"
               />
             </div>
             {errors.name && <p className="text-red-500 text-xs mt-1">{errors.name.message}</p>}
           </div>
           <div>
             <div className="relative">
-              <Mail className="absolute left-3 top-3 text-gray-400" size={20} />
+              <Mail className="absolute left-3 top-3 text-zinc-400" size={20} />
               <input 
                 type="email" 
                 {...register('email')}
                 className={`input-field pl-10 ${errors.email ? 'border-red-500' : ''}`}
-                placeholder="College Email Address"
+                placeholder="arjun.cs23@college.edu"
               />
             </div>
             {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email.message}</p>}
           </div>
           <div>
             <div className="relative">
-              <Lock className="absolute left-3 top-3 text-gray-400" size={20} />
+              <KeyRound className="absolute left-3 top-3 text-zinc-400" size={20} />
               <input 
                 type="password" 
                 {...register('password')}
@@ -120,24 +120,24 @@ const Register = () => {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <div className="relative">
-                <Building className="absolute left-3 top-3 text-gray-400" size={20} />
+                <Building2 className="absolute left-3 top-3 text-zinc-400" size={20} />
                 <input 
                   type="text" 
                   {...register('department')}
                   className={`input-field pl-10 ${errors.department ? 'border-red-500' : ''}`}
-                  placeholder="Department"
+                  placeholder="e.g. Computer Science"
                 />
               </div>
               {errors.department && <p className="text-red-500 text-xs mt-1">{errors.department.message}</p>}
             </div>
             <div>
               <div className="relative">
-                <Building className="absolute left-3 top-3 text-gray-400" size={20} />
+                <DoorClosed className="absolute left-3 top-3 text-zinc-400" size={20} />
                 <input 
                   type="text" 
                   {...register('hostel_block')}
                   className={`input-field pl-10 ${errors.hostel_block ? 'border-red-500' : ''}`}
-                  placeholder="Hostel Block"
+                  placeholder="e.g. Block A"
                 />
               </div>
               {errors.hostel_block && <p className="text-red-500 text-xs mt-1">{errors.hostel_block.message}</p>}

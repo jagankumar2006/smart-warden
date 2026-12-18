@@ -1,144 +1,97 @@
-# 🛡️ Smart Warden - Digital Hostel Gate Pass System
+# Smart Warden — Digital Hostel Gate Pass System
 
-**Smart Warden** is a comprehensive, full-stack role-based application designed to digitize and streamline the hostel gate pass workflow for educational institutions. It replaces manual paper-based logs with a highly secure, real-time digital authorization system.
+**Smart Warden** is a full-stack, role-based hostel gate pass management system for educational institutions. It replaces manual paper registers with a 4-tier digital approval workflow, tamper-resistant QR gate verification, a centralized outpass ledger, and role-scoped reporting.
 
 ---
 
-## 🚀 Live Demo
+## Live Deployment
+
 - **Frontend:** [https://smart-warden.vercel.app](https://smart-warden.vercel.app)
 - **Backend API:** [https://smart-warden.onrender.com](https://smart-warden.onrender.com)
 
 ---
 
-## 🛠️ Technology Stack & Hosting
+## Technology Stack
 
-### Frontend (Client)
-- **Framework**: React 19 + Vite
-- **Styling**: Tailwind CSS with dark mode support
-- **State Management**: Zustand
-- **Animations**: Framer Motion
-- **QR Code Scanning**: `html5-qrcode` (Live device camera scanning)
-- **Hosting**: Vercel (Auto-deploys via GitHub)
+### Frontend (`client/`)
+- **Framework:** React 19 + Vite
+- **Styling & Design System:** Tailwind CSS v4, **Public Sans** typography, neutral charcoal + teal/emerald palette, Lucide icons
+- **State & Forms:** Zustand, React Hook Form + Zod
+- **Charts & QR:** Recharts, `qrcode.react`, `html5-qrcode`
+- **Hosting:** Vercel
 
-### Backend (Server)
-- **Runtime Environment**: Node.js v24 + Express.js
-- **Database ORM**: Prisma
-- **Real-Time Engine**: Socket.io
-- **Security**: JSON Web Tokens (JWT), bcrypt password hashing
-- **File Uploads**: Cloudinary API (for documents and profile pictures)
-- **Hosting**: Render (Free Tier - spins down after 15 minutes of inactivity)
-
-### Database
-- **Database System**: MySQL
-- **Hosting**: Railway
+### Backend (`server/`)
+- **Runtime & Framework:** Node.js + Express 5
+- **Database & ORM:** MySQL-compatible **TiDB Cloud (Serverless)** with TLS/SSL, Prisma ORM + `mysql2`
+- **Real-Time & Auth:** Socket.IO, JWT, `bcryptjs`
+- **Exports & Storage:** Native CSV & OOXML Excel (`.xlsx`) builder, Cloudinary (uploads)
+- **Hosting:** Render
 
 ---
 
-## 👥 Role-Based Access Control (RBAC) & Features
+## Role-Based Access Control (6 Roles)
 
-The system is strictly divided into 5 distinct roles. Each role has access to specific dashboards and capabilities:
+1. **STUDENT**
+   - Submit gate pass requests with **Out Time**, **Expected In Time**, reason, and optional supporting document.
+   - Track real-time status (`Pending Mentor`, `Pending HOD`, `Pending Warden`, `Approved`, `Checked Out`, `Returned`, `Expired`, `Overdue`, `Rejected` with rejection reason).
+   - View server-verified QR code upon final Warden approval and export personal pass history (CSV / `.xlsx`).
 
-### 1. STUDENT
-- **Dashboard**: View personal stats (total requests, pending, approved).
-- **New Request Flow**: Submit new gate pass requests, attaching optional PDF/Image proofs via Cloudinary.
-- **Pass Tracking**: Track whether a pass is pending at the HOD or WARDEN level.
-- **QR Generation**: Upon final approval by the Warden, a unique cryptographic QR code is generated. Students can display this QR code to security.
+2. **MENTOR (Class Incharge)**
+   - First-level review for assigned students (~60–65 students per mentor).
+   - Forward approved requests to HOD (`PENDING_HOD`) or reject with a mandatory rejection reason.
 
-### 2. HOD (Head of Department)
-- **Dashboard**: View all pending requests from students strictly belonging to their department.
-- **Approval Workflow (Step 1)**: Review the reason and attached documents. Approve or reject the request. If rejected, the pass is instantly terminated. If approved, it moves to the Warden.
+3. **HOD (Head of Department)**
+   - Department-scoped review for mentor-approved passes.
+   - Forward to Warden (`PENDING_WARDEN`) or reject with a mandatory rejection reason.
 
-### 3. WARDEN
-- **Dashboard**: View requests from students in their specific hostel block that have already been approved by the HOD.
-- **Approval Workflow (Step 2)**: Final academic/residential approval. Upon Warden approval, the student receives their QR code.
+4. **WARDEN**
+   - Hostel-block-scoped final approval (`APPROVED`) with automatic generation of an **HMAC-SHA256 signed QR token**.
+   - Access the **Central Outpass Ledger**, inspect per-pass **Audit History**, and perform authorized timing updates (`PATCH /api/gatepass/:id/timings`).
 
-### 4. SECURITY
-- **Dashboard**: The gate scanner panel.
-- **Live QR Scanner**: Uses the device's built-in camera (rear camera on mobile) to scan a student's QR code.
-- **Manual Entry**: Fallback option to type the Token ID manually.
-- **Verification**: Cross-references the cryptographic token with the database. If valid and approved, it shows the student's face, block, and department.
-- **Gate Action**: Security clicks "Confirm Exit" when the student leaves (changes status to `EXITED`), and "Confirm Return" when they come back (changes status to `RETURNED`).
+5. **SECURITY**
+   - Scan student QR codes via camera or manual lookup—every scan is verified against the backend (`POST /api/gatepass/verify-qr`).
+   - Record actual exit and return timestamps with Security Officer identity; duplicate scans, QR reuse, and expired/unauthorized passes are blocked and logged.
+   - Access the **Central Outpass Ledger** (gate-authorized statuses).
 
-### 5. ADMIN
-- **Dashboard**: Control center for the entire platform.
-- **Analytics**: View system-wide statistics (Total Users, Total Passes Issued, Pending Approvals).
-- **User Management**: View every registered user. Admins can promote/demote users (e.g., upgrading a registered user to "HOD" or "SECURITY").
+6. **ADMIN**
+   - Manage users, assign `MENTOR` / `HOD` / `WARDEN` / `SECURITY` / `ADMIN` roles, and assign students to Mentors.
+   - Manage departments and hostel blocks, view system analytics and audit logs, export reports, and archive records older than 6 months (`POST /api/gatepass/archive-old`).
 
 ---
 
-## 🔒 Security & Privacy
+## Outpass Lifecycle & Data Management
 
-### Authentication & Authorization
-- Passwords are never stored in plaintext; they are salted and hashed using `bcrypt`.
-- Every API route is protected by a JWT middleware that verifies the token signature.
-- `allowedRoles` middleware strictly prevents a Student from accessing Warden API endpoints, even if they guess the URL.
-
-### Data Protection
-- **Environment Variables**: Sensitive data (Database URLs, Cloudinary Secrets, JWT Secrets) are securely stored in `.env` files and managed via cloud provider dashboards (Render/Vercel).
-- **CORS Protection**: The Express backend strictly limits Cross-Origin Resource Sharing to the specific Vercel frontend domain, preventing external malicious sites from hijacking API calls.
-
-### File Storage Security
-- User uploads (profile images and medical proofs) are stored securely on Cloudinary. The backend middleware filters files to ensure only images/PDFs under 5MB are accepted, preventing malicious script uploads.
-
-### Anti-Spoofing (QR Codes)
-- QR codes are not just simple IDs; they contain secure cryptographic tokens linked uniquely to the pass and the database. Scanning an old or fake QR code will immediately flag as "Invalid or Expired" on the Security dashboard.
+- **Approval & Transit Flow:**
+  `PENDING_MENTOR` → `PENDING_HOD` → `PENDING_WARDEN` → `APPROVED` → `EXITED` (Checked Out) → `RETURNED`
+  *(Automatically synchronized to `EXPIRED` if unexited past expected return time, or `OVERDUE` if checked out past expected return time.)*
+- **Weekly Structure & Retention:**
+  Every pass stores an ISO `week_key` (e.g. `2026-W51`) alongside full transaction timestamps, with a 6-month active window and non-destructive archival (`archived_at`).
+- **Role-Scoped Exports:**
+  All 6 roles can filter by week, month, 6-month window, or custom date range and export their respective ledger as **CSV** or **Excel (`.xlsx`)**. Every export is recorded in `AuditLog`.
 
 ---
 
-## ⚡ Real-Time Interactions (Socket.io)
-When an HOD approves a pass, the backend emits a real-time socket event. If the Warden is currently online, their dashboard instantly updates and a toast notification pops up. The same happens for the Student when the Warden gives final approval.
+## Local Setup
 
----
-
-## 💻 Local Setup & Installation
-
-### Prerequisites
-- Node.js (v18+)
-- MySQL (Local or Remote)
-
-### 1. Clone the repository
-```bash
-git clone https://github.com/jagankumar2006/smart-warden.git
-cd smart-warden
-```
-
-### 2. Setup the Backend
+### 1. Backend (`server/`)
 ```bash
 cd server
 npm install
-```
-Create a `.env` file in the `server` directory:
-```env
-PORT=5000
-DATABASE_URL="mysql://username:password@localhost:3306/smart_warden"
-JWT_SECRET="your_jwt_secret"
-FRONTEND_URL="http://localhost:5173"
-CLOUDINARY_CLOUD_NAME="your_cloud_name"
-CLOUDINARY_API_KEY="your_api_key"
-CLOUDINARY_API_SECRET="your_api_secret"
-```
-Run database migrations:
-```bash
+npx prisma generate
 npx prisma db push
-```
-Start the server:
-```bash
+node seed.js
 npm run dev
 ```
 
-### 3. Setup the Frontend
+Required `server/.env` variables:
+- `DATABASE_URL` (TiDB Cloud / MySQL connection string)
+- `JWT_SECRET`
+- `CLIENT_URL`
+- `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` (optional for file uploads)
+
+### 2. Frontend (`client/`)
 ```bash
-cd ../client
+cd client
 npm install
-```
-Create a `.env` file in the `client` directory:
-```env
-VITE_API_URL="http://localhost:5000"
-```
-Start the development server:
-```bash
 npm run dev
 ```
-
----
-*© 2026 Designed and built by JAGANKUMAR. All rights reserved.*

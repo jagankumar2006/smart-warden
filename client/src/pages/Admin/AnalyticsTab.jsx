@@ -49,10 +49,10 @@ const AnalyticsTab = () => {
               <XAxis dataKey="date" stroke="#6B7280" fontSize={12} tickLine={false} axisLine={false} />
               <YAxis stroke="#6B7280" fontSize={12} tickLine={false} axisLine={false} allowDecimals={false} />
               <Tooltip 
-                contentStyle={{ backgroundColor: '#1F2937', borderColor: '#374151', color: '#fff', borderRadius: '8px' }}
-                itemStyle={{ color: '#60A5FA' }}
+                contentStyle={{ backgroundColor: '#1a1c1e', borderColor: '#2a2d30', color: '#fff', borderRadius: '8px' }}
+                itemStyle={{ color: '#2dd4bf' }}
               />
-              <Bar dataKey="requests" fill="#3B82F6" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="requests" fill="#0d9488" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         ) : (

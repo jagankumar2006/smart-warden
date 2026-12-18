@@ -9,6 +9,7 @@ import ForgotPassword from './pages/Auth/ForgotPassword';
 import ResetPassword from './pages/Auth/ResetPassword';
 import DashboardLayout from './layouts/DashboardLayout';
 import StudentDashboard from './pages/Student/Dashboard';
+import MentorDashboard from './pages/Mentor/Dashboard';
 import HodDashboard from './pages/HOD/Dashboard';
 import WardenDashboard from './pages/Warden/Dashboard';
 import SecurityDashboard from './pages/Security/Dashboard';
@@ -47,6 +48,7 @@ const DashboardRouter = () => {
   const { user } = useAuthStore();
   switch (user?.role) {
     case 'STUDENT': return <StudentDashboard />;
+    case 'MENTOR': return <MentorDashboard />;
     case 'HOD': return <HodDashboard />;
     case 'WARDEN': return <WardenDashboard />;
     case 'SECURITY': return <SecurityDashboard />;

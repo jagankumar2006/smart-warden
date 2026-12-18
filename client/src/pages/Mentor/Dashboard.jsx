@@ -1,0 +1,320 @@
+import { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import { Check, X, FileText, User } from 'lucide-react';
+import useAuthStore from '../../store/useAuthStore';
+import useToastStore from '../../store/useToastStore';
+import RejectReasonModal from '../../components/ui/RejectReasonModal';
+import ExportControls from '../../components/ui/ExportControls';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+
+const MentorDashboard = () => {
+  const [passes, setPasses] = useState([]);
+  const [loadingId, setLoadingId] = useState(null);
+  const [rejectTarget, setRejectTarget] = useState(null);
+  const { token } = useAuthStore();
+  const { addToast } = useToastStore();
+  const location = useLocation();
+
+  const fetchPasses = async () => {
+    try {
+      const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/gatepass`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setPasses(data.gatePasses);
+      }
+    } catch (error) {
+      console.error('Error fetching passes:', error);
+    }
+  };
+
+  useEffect(() => {
+    fetchPasses();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
+
+  const handleAction = async (id, action, rejectionReason = '') => {
+    setLoadingId(id);
+    const nextStatus = action === 'approve' ? 'PENDING_HOD' : 'REJECTED';
+
+    try {
+      const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/gatepass/${id}/status`, {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          status: nextStatus,
+          ...(nextStatus === 'REJECTED' ? { rejection_reason: rejectionReason } : {}),
+        }),
+      });
+
+      if (res.ok) {
+        addToast(
+          nextStatus === 'PENDING_HOD' ? 'Pass forwarded to HOD' : 'Pass rejected with reason',
+          'success'
+        );
+        setRejectTarget(null);
+        fetchPasses();
+      } else {
+        const err = await res.json().catch(() => null);
+        addToast(err?.message || 'Action failed', 'error');
+      }
+    } catch {
+      addToast('Network error', 'error');
+    } finally {
+      setLoadingId(null);
+    }
+  };
+
+  const pendingPasses = passes.filter((p) => p.status === 'PENDING_MENTOR');
+  const historyPasses = passes.filter((p) => p.status !== 'PENDING_MENTOR');
+
+  const statusCounts = passes.reduce((acc, p) => {
+    acc[p.status] = (acc[p.status] || 0) + 1;
+    return acc;
+  }, {});
+
+  const pieData = [
+    { name: 'Pending Mentor', value: statusCounts['PENDING_MENTOR'] || 0 },
+    {
+      name: 'Forwarded / Approved',
+      value:
+        (statusCounts['PENDING_HOD'] || 0) +
+        (statusCounts['PENDING_WARDEN'] || 0) +
+        (statusCounts['APPROVED'] || 0) +
+        (statusCounts['EXITED'] || 0) +
+        (statusCounts['RETURNED'] || 0),
+    },
+    { name: 'Rejected', value: statusCounts['REJECTED'] || 0 },
+  ];
+  const COLORS = ['#F59E0B', '#10B981', '#EF4444'];
+
+  const recentDays = Array.from({ length: 5 }, (_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() - (4 - i));
+    return d.toISOString().split('T')[0];
+  });
+
+  const barData = recentDays.map((date) => {
+    const dayPasses = passes.filter((p) => p.created_at && p.created_at.startsWith(date));
+    return {
+      date: new Date(date).toLocaleDateString('en-US', { weekday: 'short' }),
+      requests: dayPasses.length,
+    };
+  });
+
+  return (
+    <div className="space-y-10">
+      <div>
+        <h2 className="text-2xl font-bold dark:text-white">Mentor (Class Incharge) Dashboard</h2>
+        <p className="text-zinc-500 dark:text-zinc-400">First-level outpass review for your assigned students</p>
+      </div>
+
+      {location.pathname === '/' ? (
+        <div className="space-y-8">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="glass-card p-6 border-l-4 border-l-primary-600">
+              <h3 className="text-zinc-500 dark:text-zinc-400 text-sm font-medium">Total Processed</h3>
+              <p className="text-3xl font-bold text-zinc-900 dark:text-white mt-2">{historyPasses.length}</p>
+            </div>
+            <div className="glass-card p-6 border-l-4 border-l-amber-500">
+              <h3 className="text-zinc-500 dark:text-zinc-400 text-sm font-medium">Action Required</h3>
+              <p className="text-3xl font-bold text-zinc-900 dark:text-white mt-2">{pendingPasses.length}</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <div className="glass-card p-6">
+              <h3 className="text-lg font-bold dark:text-white mb-6">Requests (Last 5 Days)</h3>
+              <div className="h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={barData}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#374151" opacity={0.2} />
+                    <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fill: '#6B7280' }} />
+                    <YAxis axisLine={false} tickLine={false} tick={{ fill: '#6B7280' }} allowDecimals={false} />
+                    <Tooltip
+                      cursor={{ fill: 'rgba(0,0,0,0.05)' }}
+                      contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)' }}
+                    />
+                    <Bar dataKey="requests" fill="#0d9488" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            <div className="glass-card p-6">
+              <h3 className="text-lg font-bold dark:text-white mb-6">Overall Distribution</h3>
+              <div className="h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie data={pieData} cx="50%" cy="50%" innerRadius={60} outerRadius={80} paddingAngle={5} dataKey="value">
+                      {pieData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)' }} />
+                  </PieChart>
+                </ResponsiveContainer>
+                <div className="flex justify-center space-x-6 mt-4">
+                  {pieData.map((entry, index) => (
+                    <div key={entry.name} className="flex items-center text-sm text-zinc-600 dark:text-zinc-400">
+                      <span className="w-3 h-3 rounded-full mr-2" style={{ backgroundColor: COLORS[index] }}></span>
+                      {entry.name}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <>
+          <ExportControls />
+          <div>
+            <h3 className="text-lg font-semibold text-zinc-700 dark:text-zinc-300 mb-4">Requires Mentor Approval</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {pendingPasses.length === 0 ? (
+                <div className="col-span-full p-8 text-center glass-card">
+                  <p className="text-zinc-500 dark:text-zinc-400">No pending requests from your students.</p>
+                </div>
+              ) : (
+                pendingPasses.map((pass) => (
+                  <motion.div
+                    key={pass.id}
+                    initial={{ opacity: 0, scale: 0.98 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    className="glass-card p-6 flex flex-col"
+                  >
+                    <div className="flex justify-between items-start mb-4">
+                      <div className="flex items-center space-x-3">
+                        <div className="w-10 h-10 rounded-full bg-primary-100 dark:bg-primary-900/40 flex items-center justify-center text-primary-700 dark:text-primary-400 overflow-hidden">
+                          {pass.student.profile_image ? (
+                            <img
+                              src={
+                                pass.student.profile_image?.startsWith('http')
+                                  ? pass.student.profile_image
+                                  : `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}${pass.student.profile_image}`
+                              }
+                              alt="Profile"
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <User size={20} />
+                          )}
+                        </div>
+                        <div>
+                          <h3 className="font-bold text-zinc-900 dark:text-white">{pass.student.name}</h3>
+                          <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                            {pass.student.department} • {pass.student.hostel_block}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="px-2.5 py-1 text-xs font-semibold bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 rounded-full">
+                        Pending Mentor
+                      </span>
+                    </div>
+
+                    <div className="space-y-3 flex-1">
+                      <div>
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400 font-semibold uppercase">Reason</p>
+                        <p className="text-sm text-zinc-800 dark:text-zinc-200 mt-1">{pass.reason}</p>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="bg-zinc-50 dark:bg-zinc-800/50 p-2 rounded-lg">
+                          <p className="text-xs text-zinc-500 dark:text-zinc-400">Out Time</p>
+                          <p className="text-sm font-medium dark:text-zinc-200">{new Date(pass.out_date).toLocaleString()}</p>
+                        </div>
+                        <div className="bg-zinc-50 dark:bg-zinc-800/50 p-2 rounded-lg">
+                          <p className="text-xs text-zinc-500 dark:text-zinc-400">Expected In</p>
+                          <p className="text-sm font-medium dark:text-zinc-200">{new Date(pass.return_date).toLocaleString()}</p>
+                        </div>
+                      </div>
+                      {pass.document_url && (
+                        <a
+                          href={
+                            pass.document_url?.startsWith('http')
+                              ? pass.document_url
+                              : `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}${pass.document_url}`
+                          }
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center text-sm text-primary-600 hover:underline mt-2"
+                        >
+                          <FileText size={16} className="mr-1" /> View Attachment
+                        </a>
+                      )}
+                    </div>
+
+                    <div className="mt-6 flex space-x-3 pt-4 border-t border-zinc-100 dark:border-dark-border">
+                      <button
+                        disabled={loadingId === pass.id}
+                        onClick={() => setRejectTarget(pass)}
+                        className="flex-1 flex items-center justify-center py-2.5 bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-900/20 dark:text-red-400 dark:hover:bg-red-900/40 rounded-lg font-medium transition-colors"
+                      >
+                        <X size={18} className="mr-1" /> Reject
+                      </button>
+                      <button
+                        disabled={loadingId === pass.id}
+                        onClick={() => handleAction(pass.id, 'approve')}
+                        className="flex-1 flex items-center justify-center py-2.5 btn-primary"
+                      >
+                        <Check size={18} className="mr-1" /> Forward to HOD
+                      </button>
+                    </div>
+                  </motion.div>
+                ))
+              )}
+            </div>
+          </div>
+
+          {historyPasses.length > 0 && (
+            <div>
+              <h3 className="text-lg font-semibold text-zinc-700 dark:text-zinc-300 mb-4">Past Actions</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {historyPasses.map((pass) => (
+                  <div key={pass.id} className="glass-card p-6 flex flex-col opacity-80">
+                    <div className="flex justify-between items-start mb-3">
+                      <div>
+                        <h4 className="font-bold text-zinc-900 dark:text-white">{pass.student.name}</h4>
+                        <p className="text-xs text-zinc-500">
+                          {pass.student.department} • {pass.student.hostel_block}
+                        </p>
+                      </div>
+                      <span
+                        className={`px-2.5 py-1 text-xs font-semibold rounded-full ${
+                          pass.status === 'REJECTED'
+                            ? 'bg-red-100 text-red-600'
+                            : 'bg-emerald-100 text-emerald-700'
+                        }`}
+                      >
+                        {pass.status.replace('_', ' ')}
+                      </span>
+                    </div>
+                    <p className="text-sm text-zinc-700 dark:text-zinc-300">{pass.reason}</p>
+                    {pass.rejection_reason && (
+                      <p className="text-xs text-red-500 mt-2">Rejection Reason: {pass.rejection_reason}</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      <RejectReasonModal
+        isOpen={!!rejectTarget}
+        onClose={() => setRejectTarget(null)}
+        studentName={rejectTarget?.student?.name}
+        loading={loadingId === rejectTarget?.id}
+        onConfirm={(reason) => handleAction(rejectTarget.id, 'reject', reason)}
+      />
+    </div>
+  );
+};
+
+export default MentorDashboard;

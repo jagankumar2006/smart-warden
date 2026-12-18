@@ -3,12 +3,15 @@ import { useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Check, X, FileText, User } from 'lucide-react';
 import useAuthStore from '../../store/useAuthStore';
+import RejectReasonModal from '../../components/ui/RejectReasonModal';
+import ExportControls from '../../components/ui/ExportControls';
 
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 
 const HodDashboard = () => {
   const [passes, setPasses] = useState([]);
   const [loadingId, setLoadingId] = useState(null);
+  const [rejectTarget, setRejectTarget] = useState(null);
   const { token, user } = useAuthStore();
   const location = useLocation();
 
@@ -130,7 +133,7 @@ const HodDashboard = () => {
                     <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{fill: '#6B7280'}} />
                     <YAxis axisLine={false} tickLine={false} tick={{fill: '#6B7280'}} allowDecimals={false} />
                     <Tooltip cursor={{fill: 'rgba(0,0,0,0.05)'}} contentStyle={{borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)'}} />
-                    <Bar dataKey="requests" fill="#6366f1" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="requests" fill="#0d9488" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -172,6 +175,7 @@ const HodDashboard = () => {
         </div>
       ) : (
         <>
+          <ExportControls />
           <div>
             <h3 className="text-lg font-semibold text-gray-700 dark:text-gray-300 mb-4">Requires Action</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -224,7 +228,7 @@ const HodDashboard = () => {
                     </div>
 
                     <div className="mt-6 flex space-x-3 pt-4 border-t border-gray-100 dark:border-gray-800">
-                      <button disabled={loadingId === pass.id} onClick={() => { const reason = prompt('Enter rejection reason (optional):'); if (reason !== null) handleAction(pass.id, 'reject', reason); }} className="flex-1 flex items-center justify-center py-2 bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-900/20 dark:text-red-400 dark:hover:bg-red-900/40 rounded-xl font-medium transition-colors">
+                      <button disabled={loadingId === pass.id} onClick={() => setRejectTarget(pass)} className="flex-1 flex items-center justify-center py-2 bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-900/20 dark:text-red-400 dark:hover:bg-red-900/40 rounded-xl font-medium transition-colors">
                         <X size={18} className="mr-1" /> Reject
                       </button>
                       <button disabled={loadingId === pass.id} onClick={() => handleAction(pass.id, 'approve')} className="flex-1 flex items-center justify-center py-2 bg-green-500 text-white hover:bg-green-600 rounded-xl font-medium transition-colors shadow-lg shadow-green-500/20">
@@ -271,6 +275,17 @@ const HodDashboard = () => {
           )}
         </>
       )}
+
+      <RejectReasonModal
+        isOpen={!!rejectTarget}
+        onClose={() => setRejectTarget(null)}
+        studentName={rejectTarget?.student?.name}
+        loading={loadingId === rejectTarget?.id}
+        onConfirm={async (reason) => {
+          await handleAction(rejectTarget.id, 'reject', reason);
+          setRejectTarget(null);
+        }}
+      />
     </div>
   );
 };

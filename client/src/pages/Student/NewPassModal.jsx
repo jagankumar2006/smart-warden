@@ -18,10 +18,22 @@ const NewPassModal = ({ isOpen, onClose, onSuccess }) => {
     setLoading(true);
     setError('');
 
+    if (!outDate || !returnDate) {
+      setError('Please select both Out Time and Expected In Time');
+      setLoading(false);
+      return;
+    }
+
+    if (new Date(returnDate) <= new Date(outDate)) {
+      setError('Expected In Time must be after Out Time');
+      setLoading(false);
+      return;
+    }
+
     const formData = new FormData();
     formData.append('reason', reason);
-    formData.append('out_date', outDate);
-    formData.append('return_date', returnDate);
+    formData.append('out_date', new Date(outDate).toISOString());
+    formData.append('return_date', new Date(returnDate).toISOString());
     if (document) {
       formData.append('document', document);
     }
@@ -94,7 +106,7 @@ const NewPassModal = ({ isOpen, onClose, onSuccess }) => {
               
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Out Date & Time</label>
+                  <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">Out Date &amp; Time</label>
                   <input 
                     required
                     type="datetime-local" 
@@ -104,7 +116,7 @@ const NewPassModal = ({ isOpen, onClose, onSuccess }) => {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Return Date & Time</label>
+                  <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">Expected In Date &amp; Time</label>
                   <input 
                     required
                     type="datetime-local" 

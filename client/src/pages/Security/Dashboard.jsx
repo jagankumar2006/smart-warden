@@ -3,9 +3,11 @@ import { motion } from 'framer-motion';
 import { QrCode, CheckCircle, Search, User, XCircle } from 'lucide-react';
 import useAuthStore from '../../store/useAuthStore';
 import QRScanner from '../../components/ui/QRScanner';
+import OutpassLedger from '../../components/ui/OutpassLedger';
 
 const SecurityDashboard = () => {
   const [passes, setPasses] = useState([]);
+  const [allPasses, setAllPasses] = useState([]);
   const [qrToken, setQrToken] = useState('');
   const [scanResult, setScanResult] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -22,13 +24,16 @@ const SecurityDashboard = () => {
         });
         if (res.ok) {
           const data = await res.json();
-          // Filter passes that are ready for exit OR currently out of campus
-          const activePasses = data.gatePasses.filter(p => p.status === 'APPROVED' || p.status === 'EXITED');
+          setAllPasses(data.gatePasses);
+          // Filter passes that are ready for exit OR currently out of campus (including overdue)
+          const activePasses = data.gatePasses.filter(
+            p => p.status === 'APPROVED' || p.status === 'EXITED' || p.status === 'OVERDUE'
+          );
           setPasses(activePasses);
           
-          // Setup recent scans (recently RETURNED or EXITED)
+          // Setup recent scans (recently RETURNED, EXITED, or OVERDUE)
           const recent = data.gatePasses
-            .filter(p => p.status === 'RETURNED' || p.status === 'EXITED')
+            .filter(p => p.status === 'RETURNED' || p.status === 'EXITED' || p.status === 'OVERDUE')
             .sort((a, b) => new Date(b.updated_at || b.out_date) - new Date(a.updated_at || a.out_date));
           setRecentScans(recent);
         }
@@ -46,11 +51,14 @@ const SecurityDashboard = () => {
       });
       if (res.ok) {
         const data = await res.json();
-        const activePasses = data.gatePasses.filter(p => p.status === 'APPROVED' || p.status === 'EXITED');
+        setAllPasses(data.gatePasses);
+        const activePasses = data.gatePasses.filter(
+          p => p.status === 'APPROVED' || p.status === 'EXITED' || p.status === 'OVERDUE'
+        );
         setPasses(activePasses);
         
         const recent = data.gatePasses
-          .filter(p => p.status === 'RETURNED' || p.status === 'EXITED')
+          .filter(p => p.status === 'RETURNED' || p.status === 'EXITED' || p.status === 'OVERDUE')
           .sort((a, b) => new Date(b.updated_at || b.out_date) - new Date(a.updated_at || a.out_date));
         setRecentScans(recent);
       }
@@ -59,27 +67,32 @@ const SecurityDashboard = () => {
     }
   };
 
-  const processScan = (scannedToken) => {
+  const processScan = async (scannedToken) => {
     setLoading(true);
     setScanResult(null);
 
     try {
-      const pass = passes.find(p => 
-        scannedToken.includes(p.qr_token) || 
-        scannedToken === p.id || 
-        scannedToken.includes(p.id.split('-')[0])
-      );
-      
-      setTimeout(() => {
-        if (pass) {
-          setScanResult({ success: true, pass });
-        } else {
-          setScanResult({ success: false, message: 'Invalid or Expired QR Token' });
-        }
-        setLoading(false);
-      }, 800);
-    } catch (error) {
-      setScanResult({ success: false, message: 'Scan failed due to server error' });
+      const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/gatepass/verify-qr`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ qr_payload: scannedToken }),
+      });
+
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.valid && data?.pass) {
+        setScanResult({ success: true, pass: data.pass });
+      } else {
+        setScanResult({
+          success: false,
+          message: data?.message || 'Invalid, tampered, or expired QR Token',
+        });
+      }
+    } catch {
+      setScanResult({ success: false, message: 'Scan failed due to network or server error' });
+    } finally {
       setLoading(false);
     }
   };
@@ -202,7 +215,7 @@ const SecurityDashboard = () => {
                       Confirm Exit
                     </button>
                   ) : (
-                    <button onClick={() => handleAction(scanResult.pass.id, 'RETURNED')} className="w-full btn-primary bg-blue-500 hover:bg-blue-600 shadow-blue-500/30 py-3">
+                    <button onClick={() => handleAction(scanResult.pass.id, 'RETURNED')} className="w-full btn-primary py-3">
                       Confirm Return
                     </button>
                   )}
@@ -246,8 +259,21 @@ const SecurityDashboard = () => {
             >
               Recent Scans
             </button>
+            <button
+              onClick={() => setActiveTab('ledger')}
+              className={`pb-3 text-sm font-medium border-b-2 transition-colors ${
+                activeTab === 'ledger'
+                  ? 'border-primary-600 text-primary-600 dark:text-primary-400'
+                  : 'border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300'
+              }`}
+            >
+              Central Ledger
+            </button>
           </div>
 
+          {activeTab === 'ledger' ? (
+            <OutpassLedger passes={allPasses} onRefresh={fetchPassesAfterAction} />
+          ) : (
           <div className="glass-card p-6 flex-1">
              <div className="space-y-4 max-h-[600px] overflow-y-auto pr-2">
                 {activeTab === 'active' ? (
@@ -268,7 +294,7 @@ const SecurityDashboard = () => {
                             <p className="font-bold text-gray-900 dark:text-white">{pass.student.name}</p>
                             <div className="flex items-center space-x-2 mt-1">
                               <span className="text-xs text-gray-500 dark:text-gray-400 font-mono">ID: {pass.id.split('-')[0]}...</span>
-                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${pass.status === 'APPROVED' ? 'bg-green-100 text-green-600' : 'bg-blue-100 text-blue-600'}`}>
+                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${pass.status === 'APPROVED' ? 'bg-emerald-100 text-emerald-700' : 'bg-teal-100 text-teal-700'}`}>
                                 {pass.status}
                               </span>
                             </div>
@@ -299,7 +325,7 @@ const SecurityDashboard = () => {
                             <p className="font-bold text-gray-900 dark:text-white">{pass.student.name}</p>
                             <div className="flex items-center space-x-2 mt-1">
                               <span className="text-xs text-gray-500 dark:text-gray-400 font-mono">ID: {pass.id.split('-')[0]}...</span>
-                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${pass.status === 'RETURNED' ? 'bg-gray-200 text-gray-700' : 'bg-blue-100 text-blue-600'}`}>
+                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${pass.status === 'RETURNED' ? 'bg-zinc-200 text-zinc-700' : 'bg-teal-100 text-teal-700'}`}>
                                 {pass.status}
                               </span>
                             </div>
@@ -314,6 +340,7 @@ const SecurityDashboard = () => {
                 )}
              </div>
           </div>
+          )}
         </div>
 
       </div>

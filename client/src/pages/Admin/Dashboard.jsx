@@ -6,6 +6,7 @@ import useToastStore from '../../store/useToastStore';
 import AuditLogsTab from './AuditLogsTab';
 import AnalyticsTab from './AnalyticsTab';
 import DepartmentsTab from './DepartmentsTab';
+import ExportControls from '../../components/ui/ExportControls';
 
 const AdminDashboard = () => {
   const { token, user } = useAuthStore();
@@ -15,6 +16,7 @@ const AdminDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [editingUserId, setEditingUserId] = useState(null);
   const [editRole, setEditRole] = useState('');
+  const [editMentorId, setEditMentorId] = useState('');
   const [activeTab, setActiveTab] = useState('overview');
 
   const fetchData = async () => {
@@ -56,7 +58,7 @@ const AdminDashboard = () => {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}` 
         },
-        body: JSON.stringify({ role: editRole })
+        body: JSON.stringify({ role: editRole, mentor_id: editRole === 'STUDENT' ? (editMentorId || null) : null })
       });
 
       if (res.ok) {
@@ -84,7 +86,7 @@ const AdminDashboard = () => {
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary-600 to-indigo-600 dark:from-primary-400 dark:to-indigo-400">
+        <h1 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white">
           Admin Control Center
         </h1>
         <p className="text-gray-500 dark:text-gray-400 mt-2">Manage users and monitor system health.</p>
@@ -140,15 +142,38 @@ const AdminDashboard = () => {
 
       {activeTab === 'overview' && (
         <>
+          <div className="space-y-3">
+            <ExportControls />
+            <div className="flex justify-end">
+              <button
+                onClick={async () => {
+                  try {
+                    const res = await fetch(
+                      `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/gatepass/archive-old`,
+                      { method: 'POST', headers: { Authorization: `Bearer ${token}` } }
+                    );
+                    const data = await res.json().catch(() => null);
+                    if (res.ok) addToast(data?.message || 'Archived old passes', 'success');
+                    else addToast(data?.message || 'Archival failed', 'error');
+                  } catch {
+                    addToast('Network error during archival', 'error');
+                  }
+                }}
+                className="btn-secondary text-xs py-1.5 px-3"
+              >
+                Archive Records Older Than 6 Months
+              </button>
+            </div>
+          </div>
           {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="glass-card p-6 border-l-4 border-l-blue-500">
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="glass-card p-6 border-l-4 border-l-primary-600">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm text-gray-500 dark:text-gray-400 font-medium">Total Users</p>
+              <p className="text-sm text-zinc-500 dark:text-zinc-400 font-medium">Total Users</p>
               <h3 className="text-3xl font-bold dark:text-white mt-1">{totalUsers}</h3>
             </div>
-            <div className="w-12 h-12 bg-blue-100 dark:bg-blue-900/30 rounded-full flex items-center justify-center text-blue-600 dark:text-blue-400">
+            <div className="w-12 h-12 bg-primary-100 dark:bg-primary-900/30 rounded-full flex items-center justify-center text-primary-600 dark:text-primary-400">
               <Users size={24} />
             </div>
           </div>
@@ -194,6 +219,7 @@ const AdminDashboard = () => {
                 <th className="pb-3 font-medium">Email</th>
                 <th className="pb-3 font-medium">Role</th>
                 <th className="pb-3 font-medium">Department/Block</th>
+                <th className="pb-3 font-medium">Assigned Mentor</th>
                 <th className="pb-3 font-medium text-right">Actions</th>
               </tr>
             </thead>
@@ -210,6 +236,7 @@ const AdminDashboard = () => {
                         className="input-field py-1 px-2 text-sm"
                       >
                         <option value="STUDENT">STUDENT</option>
+                        <option value="MENTOR">MENTOR</option>
                         <option value="HOD">HOD</option>
                         <option value="WARDEN">WARDEN</option>
                         <option value="SECURITY">SECURITY</option>
@@ -217,11 +244,12 @@ const AdminDashboard = () => {
                       </select>
                     ) : (
                       <span className={`px-2 py-1 rounded-full text-xs font-semibold
-                        ${u.role === 'ADMIN' ? 'bg-purple-100 text-purple-700' :
-                          u.role === 'HOD' ? 'bg-blue-100 text-blue-700' :
-                          u.role === 'WARDEN' ? 'bg-indigo-100 text-indigo-700' :
-                          u.role === 'SECURITY' ? 'bg-amber-100 text-amber-700' :
-                          'bg-gray-100 text-gray-700'
+                        ${u.role === 'ADMIN' ? 'bg-zinc-200 text-zinc-800 dark:bg-zinc-700 dark:text-zinc-100' :
+                          u.role === 'MENTOR' ? 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/40 dark:text-cyan-300' :
+                          u.role === 'HOD' ? 'bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300' :
+                          u.role === 'WARDEN' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300' :
+                          u.role === 'SECURITY' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' :
+                          'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
                         }`}
                       >
                         {u.role}
@@ -230,6 +258,28 @@ const AdminDashboard = () => {
                   </td>
                   <td className="py-4 text-gray-600 dark:text-gray-400 text-sm">
                     {u.department ? u.department : u.block ? `Block ${u.block}` : '-'}
+                  </td>
+                  <td className="py-4 text-gray-600 dark:text-gray-400 text-sm">
+                    {editingUserId === u.id && editRole === 'STUDENT' ? (
+                      <select
+                        value={editMentorId}
+                        onChange={(e) => setEditMentorId(e.target.value)}
+                        className="input-field py-1 px-2 text-sm"
+                      >
+                        <option value="">Unassigned</option>
+                        {users
+                          .filter((m) => m.role === 'MENTOR')
+                          .map((m) => (
+                            <option key={m.id} value={m.id}>
+                              {m.name} ({m.department || 'General'})
+                            </option>
+                          ))}
+                      </select>
+                    ) : u.role === 'STUDENT' ? (
+                      users.find((m) => m.id === u.mentor_id)?.name || 'Unassigned'
+                    ) : (
+                      '—'
+                    )}
                   </td>
                   <td className="py-4 text-right">
                     {editingUserId === u.id ? (
@@ -243,7 +293,7 @@ const AdminDashboard = () => {
                       </div>
                     ) : (
                       <button 
-                        onClick={() => { setEditingUserId(u.id); setEditRole(u.role); }} 
+                        onClick={() => { setEditingUserId(u.id); setEditRole(u.role); setEditMentorId(u.mentor_id || ''); }} 
                         className="p-1 text-gray-400 hover:text-primary-600 transition-colors"
                         disabled={u.id === user.id} // Don't let admin demote themselves easily here
                       >

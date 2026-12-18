@@ -6,7 +6,9 @@ const crypto = require('crypto');
 // @access  Private/Admin
 const getUsers = async (req, res) => {
   try {
-    const [users] = await db.execute('SELECT id, name, email, role, department, hostel_block as block FROM User ORDER BY created_at DESC');
+    const [users] = await db.execute(
+      'SELECT id, name, email, role, department, hostel_block as block, mentor_id FROM User ORDER BY created_at DESC'
+    );
     res.json({ users });
   } catch (error) {
     console.error(error);
@@ -20,7 +22,7 @@ const getUsers = async (req, res) => {
 const updateUser = async (req, res) => {
   try {
     const { id } = req.params;
-    const { role, department, block } = req.body;
+    const { role, department, block, mentor_id } = req.body;
 
     const [existing] = await db.execute('SELECT id FROM User WHERE id = ?', [id]);
     if (existing.length === 0) {
@@ -41,6 +43,10 @@ const updateUser = async (req, res) => {
     if (block !== undefined) {
       updates.push('hostel_block = ?');
       params.push(block || null);
+    }
+    if (mentor_id !== undefined) {
+      updates.push('mentor_id = ?');
+      params.push(mentor_id || null);
     }
 
     if (updates.length === 0) {

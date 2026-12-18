@@ -10,14 +10,14 @@ const gatePassValidation = require('../validations/gatePass.validation');
  * @swagger
  * tags:
  *   name: GatePass
- *   description: Gate pass management
+ *   description: Gate pass management, QR verification & central ledger
  */
 
 /**
  * @swagger
  * /api/gatepass:
  *   get:
- *     summary: Get all gate passes for the logged-in user
+ *     summary: Get synchronized gate passes according to user role
  *     tags: [GatePass]
  *     security:
  *       - bearerAuth: []
@@ -27,6 +27,11 @@ const gatePassValidation = require('../validations/gatePass.validation');
  */
 router.post('/', protect, authorize('STUDENT'), upload.single('document'), validate(gatePassValidation.createGatePass), gatePassController.createGatePass);
 router.get('/', protect, gatePassController.getGatePasses);
-router.patch('/:id/status', protect, authorize('HOD', 'WARDEN', 'SECURITY'), validate(gatePassValidation.updateGatePassStatus), gatePassController.updateGatePassStatus);
+router.get('/export', protect, gatePassController.exportGatePasses);
+router.post('/archive-old', protect, authorize('ADMIN'), gatePassController.archiveOldPasses);
+router.post('/verify-qr', protect, authorize('SECURITY', 'WARDEN', 'ADMIN'), validate(gatePassValidation.verifyQr), gatePassController.verifyQr);
+router.patch('/:id/status', protect, authorize('MENTOR', 'HOD', 'WARDEN', 'SECURITY'), validate(gatePassValidation.updateGatePassStatus), gatePassController.updateGatePassStatus);
+router.patch('/:id/timings', protect, authorize('WARDEN', 'ADMIN'), validate(gatePassValidation.updateTimings), gatePassController.updateGatePassTimings);
+router.get('/:id/audit', protect, gatePassController.getPassAuditHistory);
 
 module.exports = router;

@@ -5,6 +5,7 @@ import { Plus, Clock, CheckCircle, XCircle, FileText, QrCode } from 'lucide-reac
 import useAuthStore from '../../store/useAuthStore';
 import NewPassModal from './NewPassModal';
 import QrModal from './QrModal';
+import ExportControls from '../../components/ui/ExportControls';
 
 const StudentDashboard = () => {
   const [passes, setPasses] = useState([]);
@@ -47,22 +48,36 @@ const StudentDashboard = () => {
 
   const getStatusColor = (status) => {
     switch (status) {
-      case 'APPROVED': return 'text-green-500 bg-green-500/10 border-green-500/20';
-      case 'REJECTED': return 'text-red-500 bg-red-500/10 border-red-500/20';
-      default: return 'text-yellow-500 bg-yellow-500/10 border-yellow-500/20';
+      case 'APPROVED': return 'text-emerald-700 bg-emerald-500/10 border-emerald-500/20 dark:text-emerald-400';
+      case 'EXITED': return 'text-teal-700 bg-teal-500/10 border-teal-500/20 dark:text-teal-400';
+      case 'RETURNED': return 'text-zinc-700 bg-zinc-500/10 border-zinc-500/20 dark:text-zinc-300';
+      case 'REJECTED': return 'text-red-600 bg-red-500/10 border-red-500/20 dark:text-red-400';
+      case 'OVERDUE': return 'text-rose-700 bg-rose-500/10 border-rose-500/30 dark:text-rose-400';
+      case 'EXPIRED': return 'text-zinc-500 bg-zinc-500/10 border-zinc-500/20 dark:text-zinc-400';
+      default: return 'text-amber-700 bg-amber-500/10 border-amber-500/20 dark:text-amber-400';
     }
   };
 
   const getStatusIcon = (status) => {
     switch (status) {
-      case 'APPROVED': return <CheckCircle size={16} className="mr-1" />;
-      case 'REJECTED': return <XCircle size={16} className="mr-1" />;
-      default: return <Clock size={16} className="mr-1" />;
+      case 'APPROVED':
+      case 'RETURNED':
+        return <CheckCircle size={15} className="mr-1" />;
+      case 'REJECTED':
+      case 'EXPIRED':
+      case 'OVERDUE':
+        return <XCircle size={15} className="mr-1" />;
+      default:
+        return <Clock size={15} className="mr-1" />;
     }
   };
 
   const formatStatus = (status) => {
-    return status.replace('_', ' ');
+    if (status === 'EXITED') return 'Checked Out';
+    if (status === 'PENDING_MENTOR') return 'Pending Mentor';
+    if (status === 'PENDING_HOD') return 'Pending HOD';
+    if (status === 'PENDING_WARDEN') return 'Pending Warden';
+    return status.charAt(0) + status.slice(1).toLowerCase();
   };
 
   return (
@@ -127,17 +142,19 @@ const StudentDashboard = () => {
           </div>
         </div>
       ) : (
-        <div className="glass-card overflow-hidden mt-6">
+        <div className="space-y-4 mt-6">
+          <ExportControls />
+          <div className="glass-card overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-gray-50 dark:bg-dark-card/80 border-b border-gray-200 dark:border-gray-800">
-                  <th className="p-4 text-sm font-semibold text-gray-600 dark:text-gray-300">Reason</th>
-                  <th className="p-4 text-sm font-semibold text-gray-600 dark:text-gray-300">Out Date</th>
-                  <th className="p-4 text-sm font-semibold text-gray-600 dark:text-gray-300">Return Date</th>
-                  <th className="p-4 text-sm font-semibold text-gray-600 dark:text-gray-300">Status</th>
-                  <th className="p-4 text-sm font-semibold text-gray-600 dark:text-gray-300">Document</th>
-                  <th className="p-4 text-sm font-semibold text-gray-600 dark:text-gray-300 text-right">Gate Pass</th>
+                  <th className="p-4 text-sm font-semibold text-zinc-600 dark:text-zinc-300">Reason</th>
+                  <th className="p-4 text-sm font-semibold text-zinc-600 dark:text-zinc-300">Out Time</th>
+                  <th className="p-4 text-sm font-semibold text-zinc-600 dark:text-zinc-300">Expected In</th>
+                  <th className="p-4 text-sm font-semibold text-zinc-600 dark:text-zinc-300">Status</th>
+                  <th className="p-4 text-sm font-semibold text-zinc-600 dark:text-zinc-300">Document</th>
+                  <th className="p-4 text-sm font-semibold text-zinc-600 dark:text-zinc-300 text-right">Gate Pass</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
@@ -150,14 +167,19 @@ const StudentDashboard = () => {
                 ) : (
                   passes.map((pass) => (
                     <tr key={pass.id} className="hover:bg-gray-50/50 dark:hover:bg-gray-800/30 transition-colors">
-                      <td className="p-4 text-sm text-gray-900 dark:text-gray-200 font-medium">
-                        {pass.reason}
+                      <td className="p-4 text-sm text-zinc-900 dark:text-zinc-200 font-medium">
+                        <div>{pass.reason}</div>
+                        {pass.status === 'REJECTED' && pass.rejection_reason && (
+                          <p className="text-xs text-red-500 mt-1 font-normal">
+                            Rejection reason: {pass.rejection_reason}
+                          </p>
+                        )}
                       </td>
-                      <td className="p-4 text-sm text-gray-600 dark:text-gray-400">
-                        {new Date(pass.out_date).toLocaleDateString()}
+                      <td className="p-4 text-sm text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
+                        {new Date(pass.out_date).toLocaleString()}
                       </td>
-                      <td className="p-4 text-sm text-gray-600 dark:text-gray-400">
-                        {new Date(pass.return_date).toLocaleDateString()}
+                      <td className="p-4 text-sm text-zinc-600 dark:text-zinc-400 whitespace-nowrap">
+                        {new Date(pass.return_date).toLocaleString()}
                       </td>
                       <td className="p-4 text-sm">
                         <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium border ${getStatusColor(pass.status)}`}>
@@ -190,6 +212,7 @@ const StudentDashboard = () => {
               </tbody>
             </table>
           </div>
+        </div>
         </div>
       )}
 

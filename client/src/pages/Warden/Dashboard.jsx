@@ -3,11 +3,14 @@ import { useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Check, X, User } from 'lucide-react';
 import useAuthStore from '../../store/useAuthStore';
+import OutpassLedger from '../../components/ui/OutpassLedger';
+import RejectReasonModal from '../../components/ui/RejectReasonModal';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 
 const WardenDashboard = () => {
   const [passes, setPasses] = useState([]);
   const [loadingId, setLoadingId] = useState(null);
+  const [rejectTarget, setRejectTarget] = useState(null);
   const { token } = useAuthStore();
   const location = useLocation();
 
@@ -128,7 +131,7 @@ const WardenDashboard = () => {
                     <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{fill: '#6B7280'}} />
                     <YAxis axisLine={false} tickLine={false} tick={{fill: '#6B7280'}} allowDecimals={false} />
                     <Tooltip cursor={{fill: 'rgba(0,0,0,0.05)'}} contentStyle={{borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)'}} />
-                    <Bar dataKey="requests" fill="#6366f1" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="requests" fill="#0d9488" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -181,7 +184,7 @@ const WardenDashboard = () => {
                   <motion.div key={pass.id} initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} className="glass-card p-6 flex flex-col border-t-4 border-t-primary-500">
                     <div className="flex justify-between items-start mb-4">
                       <div className="flex items-center space-x-3">
-                        <div className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/50 flex items-center justify-center text-blue-600 dark:text-blue-400 overflow-hidden">
+                        <div className="w-10 h-10 rounded-full bg-primary-100 dark:bg-primary-900/40 flex items-center justify-center text-primary-700 dark:text-primary-400 overflow-hidden">
                           {pass.student.profile_image ? (
                             <img src={(pass.student.profile_image?.startsWith('http') ? pass.student.profile_image : `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}${pass.student.profile_image}`)} alt="Profile" className="w-full h-full object-cover" />
                           ) : (
@@ -216,10 +219,10 @@ const WardenDashboard = () => {
                     </div>
 
                     <div className="mt-6 flex space-x-3 pt-4 border-t border-gray-100 dark:border-gray-800">
-                      <button disabled={loadingId === pass.id} onClick={() => { const reason = prompt('Enter rejection reason (optional):'); if (reason !== null) handleAction(pass.id, 'reject', reason); }} className="flex-1 flex items-center justify-center py-2.5 bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-900/20 dark:text-red-400 dark:hover:bg-red-900/40 rounded-xl font-medium transition-colors">
+                      <button disabled={loadingId === pass.id} onClick={() => setRejectTarget(pass)} className="flex-1 flex items-center justify-center py-2.5 bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-900/20 dark:text-red-400 dark:hover:bg-red-900/40 rounded-xl font-medium transition-colors">
                         <X size={18} className="mr-1" /> Reject
                       </button>
-                      <button disabled={loadingId === pass.id} onClick={() => handleAction(pass.id, 'approve')} className="flex-1 flex items-center justify-center py-2.5 bg-blue-500 text-white hover:bg-blue-600 rounded-xl font-medium transition-colors shadow-lg shadow-blue-500/20">
+                      <button disabled={loadingId === pass.id} onClick={() => handleAction(pass.id, 'approve')} className="flex-1 flex items-center justify-center py-2.5 bg-primary-600 text-white hover:bg-primary-700 rounded-lg font-medium transition-colors shadow-sm">
                         <Check size={18} className="mr-1" /> Final Approve
                       </button>
                     </div>
@@ -261,8 +264,21 @@ const WardenDashboard = () => {
               </div>
             </div>
           )}
+
+          <OutpassLedger passes={passes} canEditTimings={true} onRefresh={fetchPassesAfterAction} />
         </>
       )}
+
+      <RejectReasonModal
+        isOpen={!!rejectTarget}
+        onClose={() => setRejectTarget(null)}
+        studentName={rejectTarget?.student?.name}
+        loading={loadingId === rejectTarget?.id}
+        onConfirm={async (reason) => {
+          await handleAction(rejectTarget.id, 'reject', reason);
+          setRejectTarget(null);
+        }}
+      />
     </div>
   );
 };

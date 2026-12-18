@@ -2,16 +2,17 @@ import { useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
-  Home, 
-  FileText, 
-  CheckSquare, 
-  Bell, 
-  Settings, 
+  LayoutDashboard, 
+  FileClock, 
+  ClipboardCheck, 
+  BellRing, 
+  SlidersHorizontal, 
   LogOut, 
   Menu,
   X,
   Moon,
-  Sun
+  Sun,
+  Building2
 } from 'lucide-react';
 import useAuthStore from '../../store/useAuthStore';
 
@@ -33,11 +34,11 @@ const Sidebar = ({ isMobileOpen, setIsMobileOpen }) => {
   };
 
   const navItems = [
-    { name: 'Dashboard', icon: Home, path: '/', roles: ['STUDENT', 'HOD', 'WARDEN', 'SECURITY', 'ADMIN'] },
-    { name: 'My Requests', icon: FileText, path: '/requests', roles: ['STUDENT'] },
-    { name: 'Approvals', icon: CheckSquare, path: '/approvals', roles: ['HOD', 'WARDEN'] },
-    { name: 'Notifications', icon: Bell, path: '/notifications', roles: ['STUDENT', 'HOD', 'WARDEN', 'SECURITY', 'ADMIN'] },
-    { name: 'Settings', icon: Settings, path: '/settings', roles: ['STUDENT', 'HOD', 'WARDEN', 'SECURITY', 'ADMIN'] },
+    { name: 'Dashboard', icon: LayoutDashboard, path: '/', roles: ['STUDENT', 'MENTOR', 'HOD', 'WARDEN', 'SECURITY', 'ADMIN'] },
+    { name: 'My Requests', icon: FileClock, path: '/requests', roles: ['STUDENT'] },
+    { name: 'Approvals', icon: ClipboardCheck, path: '/approvals', roles: ['MENTOR', 'HOD', 'WARDEN'] },
+    { name: 'Notifications', icon: BellRing, path: '/notifications', roles: ['STUDENT', 'MENTOR', 'HOD', 'WARDEN', 'SECURITY', 'ADMIN'] },
+    { name: 'Settings', icon: SlidersHorizontal, path: '/settings', roles: ['STUDENT', 'MENTOR', 'HOD', 'WARDEN', 'SECURITY', 'ADMIN'] },
   ];
 
   const filteredNavItems = navItems.filter(item => user && item.roles.includes(user.role));
@@ -73,11 +74,11 @@ const Sidebar = ({ isMobileOpen, setIsMobileOpen }) => {
               exit={{ opacity: 0, width: 0 }}
               className="flex items-center space-x-2 overflow-hidden whitespace-nowrap"
             >
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary-500 to-purple-600 flex items-center justify-center overflow-hidden">
+              <div className="w-8 h-8 rounded-lg bg-primary-600 flex items-center justify-center overflow-hidden">
                 {user?.profile_image ? (
                   <img src={(user.profile_image?.startsWith('http') ? user.profile_image : `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}${user.profile_image}`)} alt="Profile" className="w-full h-full object-cover" />
                 ) : (
-                  <span className="text-white font-bold text-lg">S</span>
+                  <Building2 className="w-4 h-4 text-white" />
                 )}
               </div>
               <span className="font-bold text-xl dark:text-white">Smart Warden</span>

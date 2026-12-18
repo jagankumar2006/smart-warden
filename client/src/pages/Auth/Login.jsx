@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Lock, Mail, ArrowRight } from 'lucide-react';
+import { KeyRound, Mail, ArrowRight, ShieldCheck } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -48,29 +48,20 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-dark-bg p-4 relative overflow-hidden">
-      {/* Background glowing effects */}
-      <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-primary-500/20 rounded-full blur-[120px]" />
-      <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-purple-500/20 rounded-full blur-[120px]" />
-
+    <div className="min-h-screen flex items-center justify-center bg-zinc-50 dark:bg-dark-bg p-4 relative overflow-hidden">
       <motion.div 
-        initial={{ opacity: 0, y: 20 }}
+        initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
+        transition={{ duration: 0.35 }}
         className="w-full max-w-md"
       >
         <div className="glass-card p-8 relative z-10">
           <div className="text-center mb-8">
-            <motion.div 
-              initial={{ scale: 0.8 }}
-              animate={{ scale: 1 }}
-              transition={{ delay: 0.2, type: "spring" }}
-              className="w-16 h-16 bg-gradient-to-br from-primary-500 to-purple-600 rounded-2xl mx-auto flex items-center justify-center mb-4 shadow-lg shadow-primary-500/30"
-            >
-              <Lock className="w-8 h-8 text-white" />
-            </motion.div>
-            <h2 className="text-3xl font-bold text-gray-900 dark:text-white">Smart Warden</h2>
-            <p className="text-gray-500 dark:text-gray-400 mt-2">Sign in to your account</p>
+            <div className="w-14 h-14 bg-primary-600 rounded-xl mx-auto flex items-center justify-center mb-4 shadow-sm">
+              <ShieldCheck className="w-7 h-7 text-white" />
+            </div>
+            <h2 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white">Smart Warden</h2>
+            <p className="text-zinc-500 dark:text-zinc-400 mt-1.5 text-sm">Hostel Gate Pass System</p>
           </div>
 
           {error && (
@@ -94,7 +85,7 @@ const Login = () => {
                   type="email" 
                   {...register('email')}
                   className={`input-field pl-10 ${errors.email ? 'border-red-500' : ''}`} 
-                  placeholder="student@university.edu"
+                  placeholder="arjun.cs23@college.edu"
                 />
               </div>
               {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email.message}</p>}
@@ -104,7 +95,7 @@ const Login = () => {
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Password</label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Lock className="h-5 w-5 text-gray-400" />
+                  <KeyRound className="h-5 w-5 text-zinc-400" />
                 </div>
                 <input 
                   type="password" 
