@@ -4,10 +4,12 @@ import { QrCode, CheckCircle, Search, User, XCircle } from 'lucide-react';
 import useAuthStore from '../../store/useAuthStore';
 import QRScanner from '../../components/ui/QRScanner';
 import OutpassLedger from '../../components/ui/OutpassLedger';
+import { DashboardSkeleton } from '../../components/ui/SkeletonLoader';
 
 const SecurityDashboard = () => {
   const [passes, setPasses] = useState([]);
   const [allPasses, setAllPasses] = useState([]);
+  const [initialLoading, setInitialLoading] = useState(true);
   const [qrToken, setQrToken] = useState('');
   const [scanResult, setScanResult] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -39,10 +41,14 @@ const SecurityDashboard = () => {
         }
       } catch (error) {
         console.error('Error fetching passes:', error);
+      } finally {
+        setInitialLoading(false);
       }
     };
     fetchPasses();
   }, [token]);
+
+  if (initialLoading) return <DashboardSkeleton />;
 
   const fetchPassesAfterAction = async () => {
     try {

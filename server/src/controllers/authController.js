@@ -8,7 +8,8 @@ const JWT_SECRET = process.env.JWT_SECRET || 'your_super_secret_jwt_key_for_smar
 
 exports.register = async (req, res) => {
   try {
-    const { name, email, password, role, department, hostel_block } = req.body;
+    const { name, email, password, department, hostel_block } = req.body;
+    const assignedRole = 'STUDENT'; // Public registration is strictly limited to STUDENT
 
     const [existingUsers] = await db.execute('SELECT id FROM User WHERE email = ?', [email]);
     if (existingUsers.length > 0) {
@@ -22,14 +23,14 @@ exports.register = async (req, res) => {
     await db.execute(
       `INSERT INTO User (id, name, email, password, role, department, hostel_block, created_at, updated_at) 
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [userId, name, email, hashedPassword, role || 'STUDENT', department || null, hostel_block || null, date, date]
+      [userId, name, email, hashedPassword, assignedRole, department || null, hostel_block || null, date, date]
     );
 
     await logAction({
       actionType: 'USER_REGISTER',
       description: `User ${email} registered`,
       userId: userId,
-      userRole: role || 'STUDENT',
+      userRole: assignedRole,
       ipAddress: req.ip || req.connection.remoteAddress
     });
 

@@ -1,7 +1,6 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import useAuthStore from './store/useAuthStore';
-import useToastStore from './store/useToastStore';
 import useNotificationStore from './store/useNotificationStore';
 import Login from './pages/Auth/Login';
 import Register from './pages/Auth/Register';
@@ -17,124 +16,195 @@ import AdminDashboard from './pages/Admin/Dashboard';
 import Settings from './pages/Settings/Settings';
 import Notifications from './pages/Notifications/Notifications';
 import ToastContainer from './components/ui/ToastContainer';
+import ErrorBoundary from './components/ui/ErrorBoundary';
+import { AppShellSkeleton } from './components/ui/SkeletonLoader';
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
-  const { isAuthenticated, user } = useAuthStore();
-  
-  if (!isAuthenticated) return <Navigate to="/login" replace />;
-  
-  // Show loading spinner while fetching user data
-  if (isAuthenticated && !user) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-gray-50 dark:bg-dark-bg flex-col">
-        <div className="flex items-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
-          <p className="ml-4 text-gray-500 font-medium">Waking up server...</p>
-        </div>
-        <p className="mt-8 text-sm text-gray-400 dark:text-gray-500 tracking-wide font-medium">
-          Designed and built by JAGANKUMAR
-        </p>
-      </div>
-    );
+  const { isAuthenticated, user, authStatus } = useAuthStore();
+
+  // Stage 1: Auth verification in progress — never render incomplete/unauthorized content
+  if (authStatus === 'verifying' || (isAuthenticated && !user)) {
+    return <AppShellSkeleton />;
   }
 
+  if (!isAuthenticated || authStatus === 'unauthenticated') {
+    return <Navigate to="/login" replace />;
+  }
+
+  // Stage 2: Role & permission resolution
   if (allowedRoles && user && !allowedRoles.includes(user.role)) {
     return <Navigate to="/unauthorized" replace />;
   }
+
   return children;
 };
+
+const UnauthorizedView = () => (
+  <div className="min-h-[60vh] flex items-center justify-center p-6">
+    <div className="glass-card max-w-md w-full p-8 text-center space-y-3">
+      <h2 className="text-xl font-bold text-zinc-900 dark:text-white">Access Restricted</h2>
+      <p className="text-sm text-zinc-500 dark:text-zinc-400">
+        Your role does not have permission to view this page.
+      </p>
+      <a href="/" className="btn-primary inline-block text-sm mt-2">
+        Return to Dashboard
+      </a>
+    </div>
+  </div>
+);
 
 const DashboardRouter = () => {
   const { user } = useAuthStore();
   switch (user?.role) {
-    case 'STUDENT': return <StudentDashboard />;
-    case 'MENTOR': return <MentorDashboard />;
-    case 'HOD': return <HodDashboard />;
-    case 'WARDEN': return <WardenDashboard />;
-    case 'SECURITY': return <SecurityDashboard />;
-    case 'ADMIN': return <AdminDashboard />;
-    default: return <div className="p-8"><h1>Welcome to Smart Warden</h1></div>;
+    case 'STUDENT':
+      return <StudentDashboard />;
+    case 'MENTOR':
+      return <MentorDashboard />;
+    case 'HOD':
+      return <HodDashboard />;
+    case 'WARDEN':
+      return <WardenDashboard />;
+    case 'SECURITY':
+      return <SecurityDashboard />;
+    case 'ADMIN':
+      return <AdminDashboard />;
+    default:
+      return <Navigate to="/unauthorized" replace />;
   }
 };
 
 function App() {
-  const { token, user, setUser, logout } = useAuthStore();
-  const { addToast } = useToastStore();
+  const { token, user, authStatus, setUser, logout } = useAuthStore();
   const { connectSocket, disconnectSocket, setNotifications } = useNotificationStore();
 
+  // Stage 1 & 2: Theme init + sequential token verification & role resolution
   useEffect(() => {
-    if (localStorage.getItem('theme') === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+    if (
+      localStorage.getItem('theme') === 'dark' ||
+      (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)
+    ) {
       document.documentElement.classList.add('dark');
     } else {
       document.documentElement.classList.remove('dark');
     }
 
     const fetchUser = async () => {
-      if (token) {
-        try {
-          const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/auth/me`, {
-            headers: { Authorization: `Bearer ${token}` }
-          });
-          if (res.ok) {
-            const data = await res.json();
-            setUser(data.user);
-          } else {
-            logout();
-          }
-        } catch (error) {
-          console.error(error);
+      if (!token) return;
+      try {
+        const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/auth/me`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setUser(data.user);
+        } else {
+          logout();
         }
+      } catch (err) {
+        console.error('Auth verification failed:', err);
+        logout();
       }
     };
-    fetchUser();
-  }, [token, setUser, logout]);
 
-  // Socket.IO and Notifications Integration
-  useEffect(() => {
-    if (token && user) {
-      connectSocket(user.id, user.role);
-
-      // Fetch initial notifications
-      const fetchNotifications = async () => {
-        try {
-          const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/auth/notifications`, {
-            headers: { Authorization: `Bearer ${token}` }
-          });
-          if (res.ok) {
-            const data = await res.json();
-            setNotifications(data.notifications);
-          }
-        } catch (error) {
-          console.error('Failed to fetch notifications', error);
-        }
-      };
-      fetchNotifications();
-
-      return () => {
-        disconnectSocket();
-      };
+    if (token && !user) {
+      fetchUser();
     }
-  }, [token, user, connectSocket, disconnectSocket, setNotifications]);
+  }, [token, user, setUser, logout]);
+
+  // Stage 4: Secondary notifications & socket connection ONLY after auth + role resolution
+  useEffect(() => {
+    if (authStatus !== 'authenticated' || !token || !user) return;
+
+    connectSocket(user.id, user.role);
+
+    const fetchNotifications = async () => {
+      try {
+        const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/auth/notifications`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setNotifications(data.notifications);
+        }
+      } catch (error) {
+        console.error('Failed to fetch notifications', error);
+      }
+    };
+    fetchNotifications();
+
+    return () => {
+      disconnectSocket();
+    };
+  }, [authStatus, token, user, connectSocket, disconnectSocket, setNotifications]);
 
   return (
     <Router>
       <div className="min-h-screen font-sans">
         <ToastContainer />
-        <Routes>
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
-          <Route path="/forgot-password" element={<ForgotPassword />} />
-          <Route path="/reset-password/:token" element={<ResetPassword />} />
-          
-          <Route path="/" element={<ProtectedRoute><DashboardLayout /></ProtectedRoute>}>
-            <Route index element={<DashboardRouter />} />
-            <Route path="requests" element={<DashboardRouter />} />
-            <Route path="approvals" element={<DashboardRouter />} />
-            <Route path="notifications" element={<Notifications />} />
-            <Route path="settings" element={<Settings />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Route>
-        </Routes>
+        <ErrorBoundary>
+          <Routes>
+            <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password/:token" element={<ResetPassword />} />
+
+            <Route
+              path="/"
+              element={
+                <ProtectedRoute>
+                  <DashboardLayout />
+                </ProtectedRoute>
+              }
+            >
+              <Route
+                index
+                element={
+                  <ErrorBoundary>
+                    <DashboardRouter />
+                  </ErrorBoundary>
+                }
+              />
+              <Route
+                path="requests"
+                element={
+                  <ProtectedRoute allowedRoles={['STUDENT']}>
+                    <ErrorBoundary>
+                      <DashboardRouter />
+                    </ErrorBoundary>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="approvals"
+                element={
+                  <ProtectedRoute allowedRoles={['MENTOR', 'HOD', 'WARDEN']}>
+                    <ErrorBoundary>
+                      <DashboardRouter />
+                    </ErrorBoundary>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="notifications"
+                element={
+                  <ErrorBoundary>
+                    <Notifications />
+                  </ErrorBoundary>
+                }
+              />
+              <Route
+                path="settings"
+                element={
+                  <ErrorBoundary>
+                    <Settings />
+                  </ErrorBoundary>
+                }
+              />
+              <Route path="unauthorized" element={<UnauthorizedView />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+          </Routes>
+        </ErrorBoundary>
       </div>
     </Router>
   );

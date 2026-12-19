@@ -1,7 +1,8 @@
 const mysql = require('mysql2/promise');
 
-const dbUrl = process.env.DATABASE_URL || process.env.LOCAL_DATABASE_URL;
-const useSsl = Boolean(dbUrl && (dbUrl.includes('tidbcloud.com') || dbUrl.includes('sslaccept=')));
+const rawUrl = process.env.DATABASE_URL || process.env.LOCAL_DATABASE_URL || '';
+const useSsl = rawUrl.includes('tidbcloud.com') || rawUrl.includes('sslaccept=');
+const dbUrl = rawUrl.replace(/([?&])sslaccept=[^&]*&?/i, '$1').replace(/[?&]$/, '');
 
 const pool = mysql.createPool({
   uri: dbUrl,

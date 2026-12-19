@@ -40,9 +40,12 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/recovery', passwordRecoveryRoutes);
 
 // Error handling middleware
-app.use((err, req, res, next) => {
+app.use((err, req, res, _next) => {
   console.error(err.stack);
-  res.status(500).json({ message: 'Something went wrong!', error: err.message });
+  res.status(500).json({
+    message: 'Something went wrong!',
+    ...(process.env.NODE_ENV !== 'production' ? { error: err.message } : {}),
+  });
 });
 
 module.exports = app;

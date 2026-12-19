@@ -73,7 +73,7 @@ const BASE_SELECT = `
   LEFT JOIN User entry_off ON gp.entry_verified_by = entry_off.id
 `;
 
-const formatGatePassRow = (row) => {
+const formatGatePassRow = (row, viewerRole = 'ADMIN') => {
   const {
     student_name,
     student_email,
@@ -88,19 +88,33 @@ const formatGatePassRow = (row) => {
     warden_approver_name,
     exit_officer_name,
     entry_officer_name,
+    qr_token,
+    reason,
+    document_url,
+    rejection_reason,
     ...passData
   } = row;
+
+  const isSecurity = viewerRole === 'SECURITY';
+  const canSeeQrToken = viewerRole === 'STUDENT' || viewerRole === 'ADMIN';
+
   return {
     ...passData,
+    ...(isSecurity ? {} : { reason, document_url, rejection_reason }),
+    ...(canSeeQrToken ? { qr_token } : {}),
     student: {
       name: student_name,
-      email: student_email,
       department,
       hostel_block,
       profile_image,
-      phone_number,
-      emergency_contact,
-      mentor_id: mentor_id || null,
+      ...(isSecurity
+        ? {}
+        : {
+            email: student_email,
+            phone_number,
+            emergency_contact,
+            mentor_id: mentor_id || null,
+          }),
     },
     officers: {
       mentor: mentor_approver_name || null,
@@ -110,6 +124,22 @@ const formatGatePassRow = (row) => {
       entry_security: entry_officer_name || null,
     },
   };
+};
+
+const isPassInScope = (user, row) => {
+  const { role, userId, department, hostel_block } = user;
+  if (role === 'ADMIN') return true;
+  if (role === 'STUDENT') return row.student_id === userId;
+  if (role === 'MENTOR') {
+    if (row.mentor_id) return row.mentor_id === userId;
+    return Boolean(department && row.department === department);
+  }
+  if (role === 'HOD') return Boolean(department && row.department === department);
+  if (role === 'WARDEN') return !hostel_block || row.hostel_block === hostel_block;
+  if (role === 'SECURITY') {
+    return ['APPROVED', 'EXITED', 'OVERDUE', 'RETURNED', 'EXPIRED'].includes(row.status);
+  }
+  return false;
 };
 
 exports.createGatePass = async (req, res) => {
@@ -236,7 +266,7 @@ exports.getGatePasses = async (req, res) => {
     const query = `${BASE_SELECT}${whereClause} ORDER BY gp.created_at DESC`;
 
     const [rows] = await db.execute(query, params);
-    const gatePasses = rows.map(formatGatePassRow);
+    const gatePasses = rows.map((r) => formatGatePassRow(r, req.user.role));
 
     res.status(200).json({ gatePasses });
   } catch (error) {
@@ -256,7 +286,7 @@ exports.exportGatePasses = async (req, res) => {
     const { whereClause, params } = await buildFilteredQuery(req.user, req.query);
     const query = `${BASE_SELECT}${whereClause} ORDER BY gp.created_at DESC LIMIT 5000`;
     const [rows] = await db.execute(query, params);
-    const passes = rows.map(formatGatePassRow);
+    const passes = rows.map((r) => formatGatePassRow(r, req.user.role));
 
     const [actorRows] = await db.execute('SELECT name, email FROM User WHERE id = ?', [req.user.userId]);
     const actor = actorRows[0] || {};
@@ -270,48 +300,83 @@ exports.exportGatePasses = async (req, res) => {
       ['Generated At', new Date().toISOString()],
     ];
 
-    const headers = [
-      'Outpass ID',
-      'Week',
-      'Student Name',
-      'Department',
-      'Hostel Block',
-      'Reason',
-      'Status',
-      'Authorized Out Time',
-      'Expected In Time',
-      'Actual Exit Time',
-      'Actual Return Time',
-      'Mentor Approver',
-      'HOD Approver',
-      'Warden Approver',
-      'Exit Security Officer',
-      'Entry Security Officer',
-      'Rejection Reason',
-      'Created At',
-    ];
+    const isSecurity = req.user.role === 'SECURITY';
+    const headers = isSecurity
+      ? [
+          'Outpass ID',
+          'Week',
+          'Student Name',
+          'Department',
+          'Hostel Block',
+          'Status',
+          'Authorized Out Time',
+          'Expected In Time',
+          'Actual Exit Time',
+          'Actual Return Time',
+          'Exit Security Officer',
+          'Entry Security Officer',
+          'Created At',
+        ]
+      : [
+          'Outpass ID',
+          'Week',
+          'Student Name',
+          'Department',
+          'Hostel Block',
+          'Reason',
+          'Status',
+          'Authorized Out Time',
+          'Expected In Time',
+          'Actual Exit Time',
+          'Actual Return Time',
+          'Mentor Approver',
+          'HOD Approver',
+          'Warden Approver',
+          'Exit Security Officer',
+          'Entry Security Officer',
+          'Rejection Reason',
+          'Created At',
+        ];
 
     const fmt = (d) => (d ? new Date(d).toISOString() : '');
-    const dataRows = passes.map((p) => [
-      p.id,
-      p.week_key || getIsoWeekKey(p.out_date),
-      p.student?.name || '',
-      p.student?.department || '',
-      p.student?.hostel_block || '',
-      p.reason || '',
-      p.status,
-      fmt(p.out_date),
-      fmt(p.return_date),
-      fmt(p.exit_time),
-      fmt(p.entry_time),
-      p.officers?.mentor || '',
-      p.officers?.hod || '',
-      p.officers?.warden || '',
-      p.officers?.exit_security || '',
-      p.officers?.entry_security || '',
-      p.rejection_reason || '',
-      fmt(p.created_at),
-    ]);
+    const dataRows = passes.map((p) =>
+      isSecurity
+        ? [
+            p.id,
+            p.week_key || getIsoWeekKey(p.out_date),
+            p.student?.name || '',
+            p.student?.department || '',
+            p.student?.hostel_block || '',
+            p.status,
+            fmt(p.out_date),
+            fmt(p.return_date),
+            fmt(p.exit_time),
+            fmt(p.entry_time),
+            p.officers?.exit_security || '',
+            p.officers?.entry_security || '',
+            fmt(p.created_at),
+          ]
+        : [
+            p.id,
+            p.week_key || getIsoWeekKey(p.out_date),
+            p.student?.name || '',
+            p.student?.department || '',
+            p.student?.hostel_block || '',
+            p.reason || '',
+            p.status,
+            fmt(p.out_date),
+            fmt(p.return_date),
+            fmt(p.exit_time),
+            fmt(p.entry_time),
+            p.officers?.mentor || '',
+            p.officers?.hod || '',
+            p.officers?.warden || '',
+            p.officers?.exit_security || '',
+            p.officers?.entry_security || '',
+            p.rejection_reason || '',
+            fmt(p.created_at),
+          ]
+    );
 
     await logAction({
       actionType: 'DATA_EXPORTED',
@@ -413,21 +478,22 @@ exports.verifyQr = async (req, res) => {
       return res.status(404).json({ valid: false, message: 'Invalid or unrecognized outpass' });
     }
 
-    const pass = formatGatePassRow(rows[0]);
-
-    if (tokenCandidate && tokenCandidate.includes('.') && pass.qr_token === tokenCandidate) {
-      if (!verifyQrSignature(pass.id, pass.qr_token)) {
+    const rawRow = rows[0];
+    if (tokenCandidate && tokenCandidate.includes('.') && rawRow.qr_token === tokenCandidate) {
+      if (!verifyQrSignature(rawRow.id, rawRow.qr_token)) {
         await logAction({
           actionType: 'QR_TAMPER_DETECTED',
           description: 'QR signature verification failed',
           userId,
           userRole: role,
-          passId: pass.id,
+          passId: rawRow.id,
           ipAddress,
         });
         return res.status(403).json({ valid: false, message: 'Tampered or invalid QR signature' });
       }
     }
+
+    const pass = formatGatePassRow(rawRow, role);
 
     if (pass.status === 'RETURNED') {
       return res.status(409).json({
@@ -482,11 +548,23 @@ exports.updateGatePassStatus = async (req, res) => {
     const { role, userId } = req.user;
     const ipAddress = req.ip || req.connection?.remoteAddress;
 
-    const [passes] = await db.execute('SELECT * FROM GatePass WHERE id = ?', [id]);
+    const [passes] = await db.execute(`${BASE_SELECT} WHERE gp.id = ?`, [id]);
     const gatePass = passes[0];
 
     if (!gatePass) {
       return res.status(404).json({ message: 'Gate pass not found' });
+    }
+
+    if (!isPassInScope(req.user, gatePass)) {
+      await logAction({
+        actionType: 'IDOR_BLOCKED',
+        description: `Out-of-scope status update blocked for ${role}`,
+        userId,
+        userRole: role,
+        passId: id,
+        ipAddress,
+      });
+      return res.status(403).json({ message: 'Not authorized to act on outpasses outside your scope' });
     }
 
     const current = gatePass.status;
@@ -593,11 +671,23 @@ exports.updateGatePassTimings = async (req, res) => {
     const { role, userId } = req.user;
     const ipAddress = req.ip || req.connection?.remoteAddress;
 
-    const [passes] = await db.execute('SELECT * FROM GatePass WHERE id = ?', [id]);
+    const [passes] = await db.execute(`${BASE_SELECT} WHERE gp.id = ?`, [id]);
     const gatePass = passes[0];
 
     if (!gatePass) {
       return res.status(404).json({ message: 'Gate pass not found' });
+    }
+
+    if (!isPassInScope(req.user, gatePass)) {
+      await logAction({
+        actionType: 'IDOR_BLOCKED',
+        description: `Out-of-scope timing modification blocked for ${role}`,
+        userId,
+        userRole: role,
+        passId: id,
+        ipAddress,
+      });
+      return res.status(403).json({ message: 'Not authorized to modify timings outside your scope' });
     }
 
     if (['RETURNED', 'REJECTED', 'EXPIRED'].includes(gatePass.status)) {
@@ -632,14 +722,13 @@ exports.updateGatePassTimings = async (req, res) => {
 exports.getPassAuditHistory = async (req, res) => {
   try {
     const { id } = req.params;
-    const { role, userId } = req.user;
 
-    const [passes] = await db.execute('SELECT student_id FROM GatePass WHERE id = ?', [id]);
+    const [passes] = await db.execute(`${BASE_SELECT} WHERE gp.id = ?`, [id]);
     if (passes.length === 0) {
       return res.status(404).json({ message: 'Gate pass not found' });
     }
 
-    if (role === 'STUDENT' && passes[0].student_id !== userId) {
+    if (!isPassInScope(req.user, passes[0])) {
       return res.status(403).json({ message: 'Not authorized to view audit history for this pass' });
     }
 
@@ -657,4 +746,11 @@ exports.getPassAuditHistory = async (req, res) => {
     console.error('Get pass audit history error:', error);
     res.status(500).json({ message: 'Server error' });
   }
+};
+
+exports._helpers = {
+  signQrToken,
+  verifyQrSignature,
+  isPassInScope,
+  formatGatePassRow,
 };

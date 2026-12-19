@@ -6,10 +6,12 @@ import useAuthStore from '../../store/useAuthStore';
 import useToastStore from '../../store/useToastStore';
 import RejectReasonModal from '../../components/ui/RejectReasonModal';
 import ExportControls from '../../components/ui/ExportControls';
+import { DashboardSkeleton } from '../../components/ui/SkeletonLoader';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 
 const MentorDashboard = () => {
   const [passes, setPasses] = useState([]);
+  const [initialLoading, setInitialLoading] = useState(true);
   const [loadingId, setLoadingId] = useState(null);
   const [rejectTarget, setRejectTarget] = useState(null);
   const { token } = useAuthStore();
@@ -27,6 +29,8 @@ const MentorDashboard = () => {
       }
     } catch (error) {
       console.error('Error fetching passes:', error);
+    } finally {
+      setInitialLoading(false);
     }
   };
 
@@ -34,6 +38,8 @@ const MentorDashboard = () => {
     fetchPasses();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
+
+  if (initialLoading) return <DashboardSkeleton />;
 
   const handleAction = async (id, action, rejectionReason = '') => {
     setLoadingId(id);

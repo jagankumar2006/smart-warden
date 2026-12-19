@@ -19,7 +19,7 @@ const registerSchema = z.object({
 const Register = () => {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
-  const { setToken, setUser } = useAuthStore();
+  const { login } = useAuthStore();
   const { addToast } = useToastStore();
 
   const { register, handleSubmit, formState: { errors } } = useForm({
@@ -49,8 +49,7 @@ const Register = () => {
         
         const loginData = await loginRes.json();
         if (loginRes.ok) {
-          setToken(loginData.token);
-          setUser(loginData.user);
+          login(loginData.user, loginData.token);
           addToast('Registration successful! Welcome to Smart Warden.', 'success');
           navigate('/');
         }

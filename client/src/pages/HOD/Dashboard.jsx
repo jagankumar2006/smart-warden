@@ -5,11 +5,13 @@ import { Check, X, FileText, User } from 'lucide-react';
 import useAuthStore from '../../store/useAuthStore';
 import RejectReasonModal from '../../components/ui/RejectReasonModal';
 import ExportControls from '../../components/ui/ExportControls';
+import { DashboardSkeleton } from '../../components/ui/SkeletonLoader';
 
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 
 const HodDashboard = () => {
   const [passes, setPasses] = useState([]);
+  const [initialLoading, setInitialLoading] = useState(true);
   const [loadingId, setLoadingId] = useState(null);
   const [rejectTarget, setRejectTarget] = useState(null);
   const { token, user } = useAuthStore();
@@ -27,10 +29,14 @@ const HodDashboard = () => {
         }
       } catch (error) {
         console.error('Error fetching passes:', error);
+      } finally {
+        setInitialLoading(false);
       }
     };
     fetchPasses();
   }, [token]);
+
+  if (initialLoading) return <DashboardSkeleton />;
 
   const fetchPassesAfterAction = async () => {
     try {

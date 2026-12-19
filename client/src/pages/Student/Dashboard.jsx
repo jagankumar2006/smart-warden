@@ -6,9 +6,11 @@ import useAuthStore from '../../store/useAuthStore';
 import NewPassModal from './NewPassModal';
 import QrModal from './QrModal';
 import ExportControls from '../../components/ui/ExportControls';
+import { DashboardSkeleton } from '../../components/ui/SkeletonLoader';
 
 const StudentDashboard = () => {
   const [passes, setPasses] = useState([]);
+  const [initialLoading, setInitialLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedPassForQr, setSelectedPassForQr] = useState(null);
   const [activeTab, setActiveTab] = useState('overview');
@@ -26,11 +28,14 @@ const StudentDashboard = () => {
         }
       } catch (error) {
         console.error('Error fetching passes:', error);
+      } finally {
+        setInitialLoading(false);
       }
     };
     fetchPasses();
-    // In a real app, socket listener would be attached here
   }, [token]);
+
+  if (initialLoading) return <DashboardSkeleton />;
 
   const fetchPassesForModal = async () => {
     try {
