@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import useAuthStore from '../../store/useAuthStore';
+import CollegeBranding from '../../components/ui/CollegeBranding';
 
 const loginSchema = z.object({
   email: z.string().email('Invalid email address'),
@@ -61,7 +62,8 @@ const Login = () => {
               <ShieldCheck className="w-7 h-7 text-white" />
             </div>
             <h2 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white">Smart Warden</h2>
-            <p className="text-zinc-500 dark:text-zinc-400 mt-1.5 text-sm">Hostel Gate Pass System</p>
+            <p className="text-zinc-500 dark:text-zinc-400 mt-1 text-sm mb-2">Hostel Gate Pass System</p>
+            <CollegeBranding centered />
           </div>
 
           {error && (
@@ -136,9 +138,9 @@ const Login = () => {
           
           <div className="mt-6 text-center">
             <p className="text-gray-500 dark:text-gray-400 text-sm">
-              Don't have an account?{' '}
+              Need an account?{' '}
               <Link to="/register" className="text-primary-600 hover:text-primary-500 font-medium transition-colors">
-                Sign up
+                Provisioning info
               </Link>
             </p>
           </div>

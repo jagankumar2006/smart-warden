@@ -15,6 +15,7 @@ import {
   Building2
 } from 'lucide-react';
 import useAuthStore from '../../store/useAuthStore';
+import CollegeBranding from '../ui/CollegeBranding';
 
 const Sidebar = ({ isMobileOpen, setIsMobileOpen }) => {
   const [isOpen, setIsOpen] = useState(true);
@@ -81,7 +82,10 @@ const Sidebar = ({ isMobileOpen, setIsMobileOpen }) => {
                   <Building2 className="w-4 h-4 text-white" />
                 )}
               </div>
-              <span className="font-bold text-xl dark:text-white">Smart Warden</span>
+              <div>
+                <span className="font-bold text-lg dark:text-white block leading-tight">Smart Warden</span>
+                <CollegeBranding compact />
+              </div>
             </motion.div>
           )}
         </AnimatePresence>

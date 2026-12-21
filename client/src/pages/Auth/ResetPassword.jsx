@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import useToastStore from '../../store/useToastStore';
+import CollegeBranding from '../../components/ui/CollegeBranding';
 
 const schema = z.object({
   password: z.string().min(6, 'Password must be at least 6 characters'),
@@ -58,7 +59,8 @@ const ResetPassword = () => {
             <ShieldCheck size={32} />
           </div>
           <h1 className="text-3xl font-bold dark:text-white">Smart Warden</h1>
-          <p className="text-gray-500 dark:text-gray-400 mt-2">Create New Password</p>
+          <p className="text-gray-500 dark:text-gray-400 mt-1 mb-2">Create New Password</p>
+          <CollegeBranding centered />
         </div>
 
         <div className="glass-card p-8 shadow-xl">

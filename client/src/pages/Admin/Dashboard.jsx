@@ -7,6 +7,7 @@ import AuditLogsTab from './AuditLogsTab';
 import AnalyticsTab from './AnalyticsTab';
 import DepartmentsTab from './DepartmentsTab';
 import ExportControls from '../../components/ui/ExportControls';
+import AccountManagementPanel from '../../components/ui/AccountManagementPanel';
 
 const AdminDashboard = () => {
   const { token, user } = useAuthStore();
@@ -312,6 +313,8 @@ const AdminDashboard = () => {
           </table>
         </div>
       </motion.div>
+
+      <AccountManagementPanel />
         </>
       )}
     </div>

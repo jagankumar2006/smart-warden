@@ -5,6 +5,7 @@ import { Check, X, FileText, User } from 'lucide-react';
 import useAuthStore from '../../store/useAuthStore';
 import RejectReasonModal from '../../components/ui/RejectReasonModal';
 import ExportControls from '../../components/ui/ExportControls';
+import AccountManagementPanel from '../../components/ui/AccountManagementPanel';
 import { DashboardSkeleton } from '../../components/ui/SkeletonLoader';
 
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
@@ -178,6 +179,8 @@ const HodDashboard = () => {
               </div>
             </div>
           </div>
+
+          <AccountManagementPanel />
         </div>
       ) : (
         <>

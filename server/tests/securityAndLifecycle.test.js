@@ -73,11 +73,43 @@ describe('Smart Warden — RBAC, Security, QR & Export Verification', () => {
     });
   });
 
-  describe('Registration Privilege-Escalation Prevention', () => {
-    test('authController.register never honors client-supplied elevated role', () => {
-      const fnSource = authController.register.toString();
-      expect(fnSource).toContain("const assignedRole = 'STUDENT'");
-      expect(fnSource).not.toContain('role ||');
+  describe('Single-College Account Creation Hierarchy & Lockout', () => {
+    test('authController.register blocks public self-registration with 403', async () => {
+      const req = { body: { email: 'attacker@kit.edu', role: 'ADMIN' }, ip: '127.0.0.1' };
+      const res = makeRes();
+      await authController.register(req, res);
+      expect(res.status).toHaveBeenCalledWith(403);
+    });
+
+    test('enforces strict creation hierarchy: ADMIN->HOD/WARDEN/SECURITY, HOD->MENTOR, MENTOR->STUDENT', async () => {
+      expect(authController._hierarchy).toEqual({
+        ADMIN: ['HOD', 'WARDEN', 'SECURITY'],
+        HOD: ['MENTOR'],
+        MENTOR: ['STUDENT'],
+      });
+
+      const forbiddenCases = [
+        ['ADMIN', 'STUDENT'],
+        ['ADMIN', 'MENTOR'],
+        ['HOD', 'STUDENT'],
+        ['HOD', 'WARDEN'],
+        ['MENTOR', 'HOD'],
+        ['MENTOR', 'MENTOR'],
+        ['STUDENT', 'STUDENT'],
+        ['WARDEN', 'STUDENT'],
+        ['SECURITY', 'STUDENT'],
+      ];
+
+      for (const [creatorRole, targetRole] of forbiddenCases) {
+        const req = {
+          user: { userId: 'u1', role: creatorRole, department: 'CSE' },
+          body: { name: 'Test User', email: 'test@kit.edu', password: 'password123', role: targetRole },
+          ip: '127.0.0.1',
+        };
+        const res = makeRes();
+        await authController.createManagedAccount(req, res);
+        expect(res.status).toHaveBeenCalledWith(403);
+      }
     });
   });
 
