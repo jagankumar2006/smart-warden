@@ -43,15 +43,20 @@ model User {
   mentor_id     String?
   mentor        User?          @relation("MentorStudents", fields: [mentor_id], references: [id])
   mentees       User[]         @relation("MentorStudents")
-  profile_image String?
-  phone_number  String?
-  emergency_contact String?
-  created_at    DateTime       @default(now())
+  profile_image        String?
+  phone_number         String?
+  emergency_contact    String?
+  date_of_birth        DateTime?
+  parent_mobile_1      String?
+  parent_mobile_2      String?
+  must_change_password Boolean        @default(false)
+  created_at           DateTime       @default(now())
   updated_at    DateTime       @updatedAt
 
   gatePasses    GatePass[]
   notifications Notification[]
-  passwordResetTokens PasswordResetToken[]
+  passwordResetTokens  PasswordResetToken[]
+  deviceTokens         DeviceToken[]
 
   @@index([department])
   @@index([hostel_block])
@@ -131,4 +136,18 @@ model PasswordResetToken {
   token      String   @unique
   expires_at DateTime
   created_at DateTime @default(now())
+}
+
+model DeviceToken {
+  id                String   @id @default(uuid())
+  user_id           String
+  user              User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  token             String   @unique
+  platform          String   @default("web")
+  subscription_json String?  @db.Text
+  is_active         Boolean  @default(true)
+  created_at        DateTime @default(now())
+  updated_at        DateTime @updatedAt
+
+  @@index([user_id])
 }

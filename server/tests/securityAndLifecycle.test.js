@@ -2,9 +2,12 @@
 const { Buffer } = require('buffer');
 const { protect, authorize } = require('../src/middleware/authMiddleware');
 const authController = require('../src/controllers/authController');
+const db = require('../src/utils/db');
+const notificationService = require('../src/utils/notificationService');
 const gatePassValidation = require('../src/validations/gatePass.validation');
 const gatePassController = require('../src/controllers/gatePassController');
 const { getIsoWeekKey, buildCsvBuffer, buildXlsxBuffer } = require('../src/utils/exportBuilder');
+const { parseTabularFile, normalizeDateOfBirth } = require('../src/utils/importParser');
 
 const { _helpers } = gatePassController;
 
@@ -192,6 +195,8 @@ describe('Smart Warden — RBAC, Security, QR & Export Verification', () => {
       student_email: 'arjun@college.edu',
       phone_number: '9840012345',
       emergency_contact: '9840054321',
+      parent_mobile_1: '9840054321',
+      parent_mobile_2: '9840066666',
     };
 
     test('enforces strict role boundaries via isPassInScope', () => {
@@ -229,6 +234,16 @@ describe('Smart Warden — RBAC, Security, QR & Export Verification', () => {
       const stuView = _helpers.formatGatePassRow(sampleRow, 'STUDENT');
       expect(stuView.qr_token).toBe('secret.sig');
       expect(stuView.reason).toBe('Medical checkup');
+
+      const mentorView = _helpers.formatGatePassRow(sampleRow, 'MENTOR');
+      expect(mentorView.student.parent_mobile_1).toBe('9840054321');
+      expect(mentorView.student.parent_mobile_2).toBe('9840066666');
+
+      const hodView = _helpers.formatGatePassRow(sampleRow, 'HOD');
+      expect(hodView.student.parent_mobile_1).toBeUndefined();
+      expect(hodView.student.parent_mobile_2).toBeUndefined();
+      expect(wardenView.student.parent_mobile_1).toBeUndefined();
+      expect(secView.student.parent_mobile_1).toBeUndefined();
     });
   });
 
@@ -248,6 +263,96 @@ describe('Smart Warden — RBAC, Security, QR & Export Verification', () => {
       const xlsx = buildXlsxBuffer(metadata, headers, rows);
       expect(xlsx.slice(0, 2).toString('utf8')).toBe('PK');
       expect(xlsx.includes(Buffer.from('xl/worksheets/sheet1.xml'))).toBe(true);
+    });
+  });
+
+  describe('Bulk Import CSV & XLSX Parser + DOB Normalization', () => {
+    test('parses CSV and XLSX buffers and normalizes date of birth formats', () => {
+      const csvBuf = Buffer.from(
+        'Name,Email,Date of Birth,Mobile Number,Parent Mobile Number 1,Parent Mobile Number 2\r\n' +
+          'Karthik Raja,karthik@kit.edu,14/08/2005,9840012345,9840054321,\r\n',
+        'utf8'
+      );
+      const parsedCsv = parseTabularFile(csvBuf, 'students.csv');
+      expect(parsedCsv.rows).toHaveLength(1);
+      expect(parsedCsv.rows[0].name).toBe('Karthik Raja');
+      expect(parsedCsv.rows[0].parent_mobile_number_1).toBe('9840054321');
+
+      const xlsxBuf = buildXlsxBuffer(
+        [],
+        ['Name', 'Email', 'Date of Birth', 'Mobile Number', 'Parent Mobile Number 1'],
+        [['Divya Sri', 'divya@kit.edu', '2005-05-10', '9840099999', '9840088888']]
+      );
+      const parsedXlsx = parseTabularFile(xlsxBuf, 'students.xlsx');
+      expect(parsedXlsx.rows).toHaveLength(1);
+      expect(parsedXlsx.rows[0].email).toBe('divya@kit.edu');
+
+      expect(normalizeDateOfBirth('2005-08-14')).toBe('2005-08-14');
+      expect(normalizeDateOfBirth('14/08/2005')).toBe('2005-08-14');
+      expect(normalizeDateOfBirth('38578')).toBe('2005-08-14');
+      expect(normalizeDateOfBirth('not-a-date')).toBeNull();
+    });
+
+    test('bulkImportAccounts performs partial-success processing for mixed valid/invalid/duplicate rows', async () => {
+      const dbSpy = jest.spyOn(db, 'execute').mockImplementation(async (sql) => {
+        if (sql.includes('SELECT LOWER(email)')) {
+          return [[{ email: 'existing@kit.edu' }]];
+        }
+        return [{ affectedRows: 1 }];
+      });
+
+      const mixedCsv = Buffer.from(
+        [
+          'Name,Email,Date of Birth,Mobile Number,Parent Mobile Number 1,Parent Mobile Number 2',
+          'Valid Student,valid1@kit.edu,2005-08-14,9840012345,9840054321,',
+          'Duplicate In File,valid1@kit.edu,2005-08-14,9840012345,9840054321,',
+          'Existing User,existing@kit.edu,2005-08-14,9840012345,9840054321,',
+          'Missing Parent,noparent@kit.edu,2005-08-14,9840012345,,',
+          'Bad Mobile,badmob@kit.edu,2005-08-14,12345,9840054321,',
+          'Valid Two,valid2@kit.edu,15/06/2005,9840077777,9840088888,9840099999',
+        ].join('\r\n'),
+        'utf8'
+      );
+
+      const req = {
+        user: { userId: 'mentor-1', role: 'MENTOR', department: 'Computer Science' },
+        body: { role: 'STUDENT' },
+        file: { buffer: mixedCsv, originalname: 'students.csv' },
+        ip: '127.0.0.1',
+      };
+      const res = makeRes();
+
+      await authController.bulkImportAccounts(req, res);
+      dbSpy.mockRestore();
+
+      expect(res.status).toHaveBeenCalledWith(200);
+      const body = res.json.mock.calls[0][0];
+      expect(body.total).toBe(6);
+      expect(body.successCount).toBe(2);
+      expect(body.failedCount).toBe(4);
+      expect(body.succeeded.map((u) => u.email)).toEqual(['valid1@kit.edu', 'valid2@kit.edu']);
+      expect(body.failedRecords[0].reason).toContain('Duplicate email in uploaded file');
+      expect(body.failedRecords[1].reason).toContain('Email already exists in system');
+      expect(body.failedRecords[2].reason).toContain('Parent Mobile Number 1 is mandatory');
+      expect(body.failedRecords[3].reason).toContain('Valid Mobile Number');
+    });
+  });
+
+  describe('Role-Based Notification Routing Isolation', () => {
+    test('notifyUser emits only to target student room and never broadcasts globally', async () => {
+      const dbSpy = jest.spyOn(db, 'execute').mockResolvedValue([{ affectedRows: 1 }]);
+      const emit = jest.fn();
+      const io = { to: jest.fn().mockReturnValue({ emit }) };
+
+      await notificationService.notifyUser(io, 'student-123', 'Pass Approved', 'Your gate pass is approved');
+      dbSpy.mockRestore();
+
+      expect(io.to).toHaveBeenCalledTimes(1);
+      expect(io.to).toHaveBeenCalledWith('student-123');
+      expect(emit).toHaveBeenCalledWith(
+        'notification',
+        expect.objectContaining({ title: 'Pass Approved', message: 'Your gate pass is approved' })
+      );
     });
   });
 });

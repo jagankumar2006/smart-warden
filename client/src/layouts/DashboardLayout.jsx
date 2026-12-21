@@ -4,6 +4,7 @@ import Sidebar from '../components/layout/Sidebar';
 import useAuthStore from '../store/useAuthStore';
 import { Bell, Menu } from 'lucide-react';
 import CollegeBranding from '../components/ui/CollegeBranding';
+import NotificationPermissionBanner from '../components/ui/NotificationPermissionBanner';
 
 const DashboardLayout = () => {
   const { user } = useAuthStore();
@@ -56,6 +57,7 @@ const DashboardLayout = () => {
         {/* Main Content Area */}
         <main className="flex-1 overflow-x-hidden overflow-y-auto bg-transparent p-6 md:p-8 flex flex-col">
           <div className="flex-1">
+            <NotificationPermissionBanner />
             <Outlet />
           </div>
           <footer className="mt-8 text-center text-xs text-gray-400 dark:text-gray-500 py-4 border-t border-gray-200 dark:border-gray-800/60">

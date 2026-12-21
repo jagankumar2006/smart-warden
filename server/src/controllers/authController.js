@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const { logAction } = require('../utils/auditLogger');
+const { parseTabularFile, normalizeDateOfBirth } = require('../utils/importParser');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'your_super_secret_jwt_key_for_smart_warden';
 
@@ -131,6 +132,197 @@ exports.getManagedAccounts = async (req, res) => {
 
 exports._hierarchy = ALLOWED_CREATION_MAP;
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_RE = /^\+?[\d\s-]{10,16}$/;
+const digitCount = (v) => String(v || '').replace(/\D/g, '').length;
+
+const pickField = (row, keys) => {
+  for (const k of keys) {
+    if (row[k] !== undefined && row[k] !== '') return row[k];
+  }
+  return '';
+};
+
+exports.bulkImportAccounts = async (req, res) => {
+  try {
+    const creator = req.user;
+    const targetRole = req.body.role;
+    const allowedTargets = ALLOWED_CREATION_MAP[creator.role] || [];
+
+    if (!targetRole || !allowedTargets.includes(targetRole)) {
+      await logAction({
+        actionType: 'UNAUTHORIZED_BULK_IMPORT',
+        description: `Blocked ${creator.role} bulk import for role ${targetRole || 'UNKNOWN'}`,
+        userId: creator.userId,
+        userRole: creator.role,
+        ipAddress: req.ip || req.connection?.remoteAddress,
+      });
+      return res.status(403).json({
+        message: `${creator.role} is not authorized to bulk import ${targetRole || 'these'} accounts`,
+      });
+    }
+
+    if (!req.file) {
+      return res.status(400).json({ message: 'Please upload a .csv or .xlsx file' });
+    }
+
+    let parsed;
+    try {
+      parsed = parseTabularFile(req.file.buffer, req.file.originalname);
+    } catch (parseErr) {
+      return res.status(400).json({ message: parseErr.message });
+    }
+
+    if (!parsed.rows || parsed.rows.length === 0) {
+      return res.status(400).json({ message: 'Uploaded file contains no data rows' });
+    }
+
+    const [existingRows] = await db.execute('SELECT LOWER(email) AS email FROM User');
+    const existingEmails = new Set(existingRows.map((r) => r.email));
+    const seenEmails = new Set();
+
+    const defaultPasswordHash = await bcrypt.hash('password123', 10);
+    const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
+
+    const succeeded = [];
+    const failedRecords = [];
+
+    for (const row of parsed.rows) {
+      const name = pickField(row, ['name', 'full_name', 'student_name']);
+      const emailRaw = pickField(row, ['email', 'college_email', 'email_address']);
+      const email = emailRaw.toLowerCase();
+      const dobRaw = pickField(row, ['date_of_birth', 'dob']);
+      const mobile = pickField(row, ['mobile_number', 'mobile', 'phone_number', 'phone']);
+      const parentMobile1 = pickField(row, ['parent_mobile_number_1', 'parent_mobile_1', 'parent_phone_1']);
+      const parentMobile2 = pickField(row, ['parent_mobile_number_2', 'parent_mobile_2', 'parent_phone_2']);
+      const rowDept = pickField(row, ['department', 'dept']);
+      const rowBlock = pickField(row, ['hostel_block', 'block']);
+
+      const errors = [];
+      if (!name || name.length < 2) errors.push('Name is required (min 2 chars)');
+      if (!email || !EMAIL_RE.test(email)) errors.push('Valid Email is required');
+      else if (seenEmails.has(email)) errors.push('Duplicate email in uploaded file');
+      else if (existingEmails.has(email)) errors.push('Email already exists in system');
+
+      const dobNormalized = normalizeDateOfBirth(dobRaw);
+      if (!dobRaw) errors.push('Date of Birth is required');
+      else if (!dobNormalized) errors.push('Invalid Date of Birth format (use YYYY-MM-DD or DD/MM/YYYY)');
+
+      if (!mobile || !PHONE_RE.test(mobile) || digitCount(mobile) < 10) {
+        errors.push('Valid Mobile Number (min 10 digits) is required');
+      }
+
+      if (targetRole === 'STUDENT') {
+        if (!parentMobile1 || !PHONE_RE.test(parentMobile1) || digitCount(parentMobile1) < 10) {
+          errors.push('Parent Mobile Number 1 is mandatory for students (min 10 digits)');
+        }
+      } else if (parentMobile1 && (!PHONE_RE.test(parentMobile1) || digitCount(parentMobile1) < 10)) {
+        errors.push('Parent Mobile Number 1 is invalid');
+      }
+
+      if (parentMobile2 && (!PHONE_RE.test(parentMobile2) || digitCount(parentMobile2) < 10)) {
+        errors.push('Parent Mobile Number 2 is invalid');
+      }
+
+      if (errors.length > 0) {
+        failedRecords.push({
+          rowNumber: row._rowNumber,
+          name,
+          email: emailRaw,
+          date_of_birth: dobRaw,
+          mobile_number: mobile,
+          parent_mobile_1: parentMobile1,
+          parent_mobile_2: parentMobile2,
+          department: rowDept,
+          hostel_block: rowBlock,
+          reason: errors.join('; '),
+        });
+        continue;
+      }
+
+      seenEmails.add(email);
+      existingEmails.add(email);
+
+      let assignedDept = rowDept || null;
+      let assignedBlock = rowBlock || null;
+      let assignedMentorId = null;
+
+      if (creator.role === 'HOD') {
+        assignedDept = creator.department || rowDept || null;
+        assignedBlock = null;
+      } else if (creator.role === 'MENTOR') {
+        assignedDept = creator.department || rowDept || null;
+        assignedMentorId = creator.userId;
+      } else if (creator.role === 'ADMIN') {
+        if (targetRole !== 'HOD') assignedDept = null;
+        if (targetRole !== 'WARDEN') assignedBlock = null;
+      }
+
+      const userId = crypto.randomUUID();
+      try {
+        await db.execute(
+          `INSERT INTO User (
+             id, name, email, password, role, department, hostel_block, mentor_id,
+             phone_number, date_of_birth, parent_mobile_1, parent_mobile_2, must_change_password,
+             created_at, updated_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            userId,
+            name,
+            email,
+            defaultPasswordHash,
+            targetRole,
+            assignedDept,
+            assignedBlock,
+            assignedMentorId,
+            mobile,
+            dobNormalized,
+            parentMobile1 || null,
+            parentMobile2 || null,
+            true,
+            now,
+            now,
+          ]
+        );
+        succeeded.push({ id: userId, name, email, role: targetRole });
+      } catch (insertErr) {
+        failedRecords.push({
+          rowNumber: row._rowNumber,
+          name,
+          email: emailRaw,
+          date_of_birth: dobRaw,
+          mobile_number: mobile,
+          parent_mobile_1: parentMobile1,
+          parent_mobile_2: parentMobile2,
+          department: rowDept,
+          hostel_block: rowBlock,
+          reason: insertErr.code === 'ER_DUP_ENTRY' ? 'Email already exists' : 'Database insert error',
+        });
+      }
+    }
+
+    await logAction({
+      actionType: 'BULK_ACCOUNT_IMPORT',
+      description: `${creator.role} bulk imported ${succeeded.length} ${targetRole} accounts (${failedRecords.length} failed)`,
+      userId: creator.userId,
+      userRole: creator.role,
+      ipAddress: req.ip || req.connection?.remoteAddress,
+    });
+
+    res.status(200).json({
+      message: `Processed ${parsed.rows.length} rows: ${succeeded.length} created, ${failedRecords.length} failed`,
+      total: parsed.rows.length,
+      successCount: succeeded.length,
+      failedCount: failedRecords.length,
+      succeeded,
+      failedRecords,
+    });
+  } catch (error) {
+    console.error('Bulk import error:', error);
+    res.status(500).json({ message: 'Server error during bulk import' });
+  }
+};
+
 exports.login = async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -152,6 +344,7 @@ exports.login = async (req, res) => {
       role: user.role,
       name: user.name,
       email: user.email,
+      must_change_password: Boolean(user.must_change_password),
     };
 
     const token = jwt.sign(payload, JWT_SECRET, { expiresIn: '1d' });
@@ -178,7 +371,7 @@ exports.login = async (req, res) => {
 exports.getMe = async (req, res) => {
   try {
     const [users] = await db.execute(
-      'SELECT id, name, email, role, department, hostel_block, profile_image, phone_number, emergency_contact FROM User WHERE id = ?',
+      'SELECT id, name, email, role, department, hostel_block, profile_image, phone_number, emergency_contact, date_of_birth, parent_mobile_1, parent_mobile_2, must_change_password FROM User WHERE id = ?',
       [req.user.userId]
     );
     const user = users[0];
@@ -187,6 +380,7 @@ exports.getMe = async (req, res) => {
       return res.status(404).json({ message: 'User not found' });
     }
 
+    user.must_change_password = Boolean(user.must_change_password);
     res.status(200).json({ user });
   } catch (error) {
     console.error('Get user error:', error);
@@ -210,7 +404,10 @@ exports.updatePassword = async (req, res) => {
     const hashedPassword = await bcrypt.hash(newPassword, 10);
     const date = new Date().toISOString().slice(0, 19).replace('T', ' ');
 
-    await db.execute('UPDATE User SET password = ?, updated_at = ? WHERE id = ?', [hashedPassword, date, userId]);
+    await db.execute(
+      'UPDATE User SET password = ?, must_change_password = false, updated_at = ? WHERE id = ?',
+      [hashedPassword, date, userId]
+    );
 
     res.status(200).json({ message: 'Password updated successfully' });
   } catch (error) {
@@ -289,5 +486,72 @@ exports.markNotificationRead = async (req, res) => {
   } catch (error) {
     console.error('Mark notification read error:', error);
     res.status(500).json({ message: 'Server error marking notification as read' });
+  }
+};
+
+exports.markAllNotificationsRead = async (req, res) => {
+  try {
+    const userId = req.user.userId;
+    await db.execute('UPDATE Notification SET is_read = true WHERE user_id = ? AND is_read = false', [userId]);
+    res.status(200).json({ message: 'All notifications marked as read' });
+  } catch (error) {
+    console.error('Mark all notifications read error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+exports.registerDeviceToken = async (req, res) => {
+  try {
+    const userId = req.user.userId;
+    const { token, platform = 'web', subscription_json = null } = req.body;
+    const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
+
+    const [existing] = await db.execute('SELECT id FROM DeviceToken WHERE token = ?', [token]);
+    if (existing.length > 0) {
+      await db.execute(
+        'UPDATE DeviceToken SET user_id = ?, platform = ?, subscription_json = ?, is_active = true, updated_at = ? WHERE token = ?',
+        [userId, platform, subscription_json, now, token]
+      );
+    } else {
+      await db.execute(
+        'INSERT INTO DeviceToken (id, user_id, token, platform, subscription_json, is_active, created_at, updated_at) VALUES (?, ?, ?, ?, ?, true, ?, ?)',
+        [crypto.randomUUID(), userId, token, platform, subscription_json, now, now]
+      );
+    }
+
+    res.status(200).json({ message: 'Device notification token registered' });
+  } catch (error) {
+    console.error('Register device token error:', error);
+    res.status(500).json({ message: 'Server error registering device token' });
+  }
+};
+
+exports.getDeviceTokens = async (req, res) => {
+  try {
+    const [devices] = await db.execute(
+      'SELECT id, platform, is_active, created_at, updated_at FROM DeviceToken WHERE user_id = ? AND is_active = true',
+      [req.user.userId]
+    );
+    res.status(200).json({ devices });
+  } catch (error) {
+    console.error('Get device tokens error:', error);
+    res.status(500).json({ message: 'Server error fetching device tokens' });
+  }
+};
+
+exports.unregisterDeviceToken = async (req, res) => {
+  try {
+    const { token } = req.body || {};
+    if (!token) {
+      return res.status(400).json({ message: 'Device token is required' });
+    }
+    await db.execute(
+      'UPDATE DeviceToken SET is_active = false WHERE token = ? AND user_id = ?',
+      [token, req.user.userId]
+    );
+    res.status(200).json({ message: 'Device notification token removed' });
+  } catch (error) {
+    console.error('Unregister device token error:', error);
+    res.status(500).json({ message: 'Server error removing device token' });
   }
 };

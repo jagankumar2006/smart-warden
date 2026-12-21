@@ -43,9 +43,18 @@ const createAccount = z.object({
   }),
 });
 
+const deviceToken = z.object({
+  body: z.object({
+    token: z.string().min(8, 'Valid device token is required'),
+    platform: z.enum(['web', 'android', 'ios']).optional(),
+    subscription_json: z.string().optional(),
+  }),
+});
+
 module.exports = {
   register,
   createAccount,
+  deviceToken,
   login,
   updateProfile,
   updatePassword,

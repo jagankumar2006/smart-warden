@@ -1,10 +1,16 @@
 const express = require('express');
+const multer = require('multer');
 const router = express.Router();
 const authController = require('../controllers/authController');
 const { protect, authorize } = require('../middleware/authMiddleware');
 const upload = require('../middleware/uploadMiddleware');
 const validate = require('../middleware/validate');
 const authValidation = require('../validations/auth.validation');
+
+const memoryUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+});
 
 /**
  * @swagger
@@ -65,6 +71,7 @@ router.post('/register', validate(authValidation.register), authController.regis
 router.post('/login', validate(authValidation.login), authController.login);
 
 router.post('/accounts', protect, authorize('ADMIN', 'HOD', 'MENTOR'), validate(authValidation.createAccount), authController.createManagedAccount);
+router.post('/accounts/import', protect, authorize('ADMIN', 'HOD', 'MENTOR'), memoryUpload.single('file'), authController.bulkImportAccounts);
 router.get('/accounts', protect, authorize('ADMIN', 'HOD', 'MENTOR'), authController.getManagedAccounts);
 
 router.get('/me', protect, authController.getMe);
@@ -72,6 +79,11 @@ router.put('/password', protect, validate(authValidation.updatePassword), authCo
 router.put('/profile', protect, validate(authValidation.updateProfile), authController.updateProfile);
 router.put('/profile-picture', protect, upload.single('profile_image'), authController.updateProfilePicture);
 router.get('/notifications', protect, authController.getNotifications);
+router.patch('/notifications/read-all', protect, authController.markAllNotificationsRead);
 router.patch('/notifications/:id/read', protect, authController.markNotificationRead);
+
+router.post('/device-tokens', protect, validate(authValidation.deviceToken), authController.registerDeviceToken);
+router.get('/device-tokens', protect, authController.getDeviceTokens);
+router.delete('/device-tokens', protect, authController.unregisterDeviceToken);
 
 module.exports = router;

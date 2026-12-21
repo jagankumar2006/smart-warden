@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
 import { Bell, Clock } from 'lucide-react';
 import useNotificationStore from '../../store/useNotificationStore';
+import useAuthStore from '../../store/useAuthStore';
 
 const timeAgo = (date) => {
   const seconds = Math.floor((new Date() - new Date(date)) / 1000);
@@ -19,6 +20,7 @@ const timeAgo = (date) => {
 
 const Notifications = () => {
   const { notifications, markAsRead, markAllAsRead } = useNotificationStore();
+  const { token } = useAuthStore();
 
   return (
     <div className="space-y-6">
@@ -29,7 +31,7 @@ const Notifications = () => {
         </div>
         {notifications.length > 0 && (
           <button 
-            onClick={() => markAllAsRead()}
+            onClick={() => markAllAsRead(token)}
             className="text-sm font-medium text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300"
           >
             Mark all as read
@@ -55,15 +57,15 @@ const Notifications = () => {
                 key={notification.id}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                className={`p-6 flex items-start gap-4 transition-colors ${notification.read ? 'bg-white dark:bg-dark-card' : 'bg-primary-50/50 dark:bg-primary-900/10'}`}
-                onClick={() => !notification.read && markAsRead(notification.id)}
+                className={`p-6 flex items-start gap-4 transition-colors cursor-pointer ${notification.is_read ? 'bg-white dark:bg-dark-card' : 'bg-primary-50/50 dark:bg-primary-900/10'}`}
+                onClick={() => !notification.is_read && markAsRead(notification.id, token)}
               >
-                <div className={`mt-1 p-2 rounded-full ${notification.read ? 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400' : 'bg-primary-100 text-primary-600 dark:bg-primary-900/50 dark:text-primary-400'}`}>
+                <div className={`mt-1 p-2 rounded-full ${notification.is_read ? 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400' : 'bg-primary-100 text-primary-600 dark:bg-primary-900/50 dark:text-primary-400'}`}>
                   <Bell size={20} />
                 </div>
                 <div className="flex-1">
                   <div className="flex justify-between items-start">
-                    <h4 className={`text-base ${notification.read ? 'text-gray-700 dark:text-gray-300 font-medium' : 'text-gray-900 dark:text-white font-bold'}`}>
+                    <h4 className={`text-base ${notification.is_read ? 'text-gray-700 dark:text-gray-300 font-medium' : 'text-gray-900 dark:text-white font-bold'}`}>
                       {notification.title}
                     </h4>
                     <span className="text-xs text-gray-500 flex items-center whitespace-nowrap">
@@ -71,11 +73,11 @@ const Notifications = () => {
                       {timeAgo(notification.created_at)}
                     </span>
                   </div>
-                  <p className={`mt-1 text-sm ${notification.read ? 'text-gray-500 dark:text-gray-400' : 'text-gray-700 dark:text-gray-300'}`}>
+                  <p className={`mt-1 text-sm ${notification.is_read ? 'text-gray-500 dark:text-gray-400' : 'text-gray-700 dark:text-gray-300'}`}>
                     {notification.message}
                   </p>
                 </div>
-                {!notification.read && (
+                {!notification.is_read && (
                   <div className="w-2.5 h-2.5 bg-primary-500 rounded-full flex-shrink-0 mt-2" />
                 )}
               </motion.div>

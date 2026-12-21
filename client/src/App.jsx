@@ -6,6 +6,7 @@ import Login from './pages/Auth/Login';
 import Register from './pages/Auth/Register';
 import ForgotPassword from './pages/Auth/ForgotPassword';
 import ResetPassword from './pages/Auth/ResetPassword';
+import ForcePasswordChange from './pages/Auth/ForcePasswordChange';
 import DashboardLayout from './layouts/DashboardLayout';
 import StudentDashboard from './pages/Student/Dashboard';
 import MentorDashboard from './pages/Mentor/Dashboard';
@@ -29,6 +30,10 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
 
   if (!isAuthenticated || authStatus === 'unauthenticated') {
     return <Navigate to="/login" replace />;
+  }
+
+  if (user?.must_change_password) {
+    return <Navigate to="/force-password-change" replace />;
   }
 
   // Stage 2: Role & permission resolution
@@ -115,7 +120,7 @@ function App() {
   useEffect(() => {
     if (authStatus !== 'authenticated' || !token || !user) return;
 
-    connectSocket(user.id, user.role);
+    connectSocket(token);
 
     const fetchNotifications = async () => {
       try {
@@ -147,6 +152,7 @@ function App() {
             <Route path="/register" element={<Register />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password/:token" element={<ResetPassword />} />
+            <Route path="/force-password-change" element={<ForcePasswordChange />} />
 
             <Route
               path="/"

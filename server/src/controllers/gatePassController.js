@@ -2,7 +2,12 @@ const db = require('../utils/db');
 const crypto = require('crypto');
 const { Buffer } = require('buffer');
 const { logAction } = require('../utils/auditLogger');
-const { notifyUser, notifyRole } = require('../utils/notificationService');
+const {
+  notifyUser,
+  notifyRole,
+  notifyDepartmentRole,
+  notifyBlockRole,
+} = require('../utils/notificationService');
 const { getIsoWeekKey, buildCsvBuffer, buildXlsxBuffer } = require('../utils/exportBuilder');
 
 const QR_SECRET = process.env.JWT_SECRET || 'smart-warden-qr-secret';
@@ -58,6 +63,8 @@ const BASE_SELECT = `
     u.profile_image,
     u.phone_number,
     u.emergency_contact,
+    u.parent_mobile_1,
+    u.parent_mobile_2,
     u.mentor_id,
     mentor.name AS mentor_approver_name,
     hod.name AS hod_approver_name,
@@ -82,6 +89,8 @@ const formatGatePassRow = (row, viewerRole = 'ADMIN') => {
     profile_image,
     phone_number,
     emergency_contact,
+    parent_mobile_1,
+    parent_mobile_2,
     mentor_id,
     mentor_approver_name,
     hod_approver_name,
@@ -97,6 +106,7 @@ const formatGatePassRow = (row, viewerRole = 'ADMIN') => {
 
   const isSecurity = viewerRole === 'SECURITY';
   const canSeeQrToken = viewerRole === 'STUDENT' || viewerRole === 'ADMIN';
+  const canSeeParentContact = viewerRole === 'MENTOR' || viewerRole === 'STUDENT' || viewerRole === 'ADMIN';
 
   return {
     ...passData,
@@ -114,6 +124,12 @@ const formatGatePassRow = (row, viewerRole = 'ADMIN') => {
             phone_number,
             emergency_contact,
             mentor_id: mentor_id || null,
+            ...(canSeeParentContact
+              ? {
+                  parent_mobile_1: parent_mobile_1 || null,
+                  parent_mobile_2: parent_mobile_2 || null,
+                }
+              : {}),
           }),
     },
     officers: {
@@ -159,14 +175,15 @@ exports.createGatePass = async (req, res) => {
       [gatePassId, student_id, reason, document_url, outDateFormatted, returnDateFormatted, weekKey, now, now]
     );
 
-    const [studentRows] = await db.execute('SELECT mentor_id FROM User WHERE id = ?', [student_id]);
+    const [studentRows] = await db.execute('SELECT mentor_id, department FROM User WHERE id = ?', [student_id]);
     const assignedMentorId = studentRows[0]?.mentor_id;
+    const studentDept = studentRows[0]?.department;
 
     const io = req.app.get('io');
     if (assignedMentorId) {
       await notifyUser(io, assignedMentorId, 'New Pass Request', 'A student assigned to you has submitted a gate pass request.');
     } else {
-      await notifyRole(io, 'MENTOR', 'New Pass Request', 'A new gate pass request has been submitted.');
+      await notifyDepartmentRole(io, 'MENTOR', studentDept, 'New Pass Request', 'A new gate pass request requires mentor review.');
     }
 
     await logAction({
@@ -641,11 +658,23 @@ exports.updateGatePassStatus = async (req, res) => {
     await notifyUser(io, gatePass.student_id, 'Pass Update', studentMsg);
 
     if (status === 'PENDING_HOD') {
-      await notifyRole(io, 'HOD', 'Pending Approval', 'A gate pass approved by Mentor is pending HOD approval.');
+      await notifyDepartmentRole(
+        io,
+        'HOD',
+        gatePass.department,
+        'Pending Approval',
+        'A gate pass approved by Mentor is pending HOD approval.'
+      );
     } else if (status === 'PENDING_WARDEN') {
-      await notifyRole(io, 'WARDEN', 'Pending Approval', 'A new gate pass request is pending warden approval.');
+      await notifyBlockRole(
+        io,
+        'WARDEN',
+        gatePass.hostel_block,
+        'Pending Approval',
+        'A new gate pass request is pending warden approval.'
+      );
     } else if (status === 'APPROVED') {
-      await notifyRole(io, 'SECURITY', 'Pass Approved', 'A new gate pass has been approved and is active.');
+      await notifyRole(io, 'SECURITY', 'Pass Approved', 'An outpass has been approved for gate verification.');
     }
 
     await logAction({

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { UserPlus, Users, ShieldCheck } from 'lucide-react';
+import { UserPlus, Users, ShieldCheck, UploadCloud, Download, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import useAuthStore from '../../store/useAuthStore';
 import useToastStore from '../../store/useToastStore';
 
@@ -34,6 +34,10 @@ const AccountManagementPanel = () => {
   const [targetRole, setTargetRole] = useState(allowedRoles[0]?.value || '');
   const [department, setDepartment] = useState(user?.department || '');
   const [hostelBlock, setHostelBlock] = useState('');
+
+  const [importFile, setImportFile] = useState(null);
+  const [importing, setImporting] = useState(false);
+  const [importReport, setImportReport] = useState(null);
 
   const apiUrl = import.meta.env.VITE_API_URL;
 
@@ -101,6 +105,114 @@ const AccountManagementPanel = () => {
   };
 
   const activeRole = targetRole || allowedRoles[0]?.value;
+
+  const downloadTemplate = () => {
+    const headers = [
+      'Name',
+      'Email',
+      'Date of Birth',
+      'Mobile Number',
+      'Parent Mobile Number 1',
+      'Parent Mobile Number 2',
+      'Department',
+      'Hostel Block',
+    ];
+    const sample = [
+      'Karthik Raja',
+      'karthik.cs24@kit.edu',
+      '2005-08-14',
+      '9840012345',
+      '9840054321',
+      '',
+      user.department || 'Computer Science',
+      'Block A',
+    ];
+    const csv = `${headers.join(',')}\r\n${sample.join(',')}\r\n`;
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `smart-warden-${activeRole.toLowerCase()}-import-template.csv`;
+    a.click();
+    window.URL.revokeObjectURL(url);
+  };
+
+  const downloadFailedRecords = () => {
+    if (!importReport?.failedRecords?.length) return;
+    const esc = (v) => {
+      const s = String(v ?? '');
+      return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const headers = [
+      'Name',
+      'Email',
+      'Date of Birth',
+      'Mobile Number',
+      'Parent Mobile Number 1',
+      'Parent Mobile Number 2',
+      'Department',
+      'Hostel Block',
+      'Failure Reason',
+    ];
+    const rows = importReport.failedRecords.map((r) =>
+      [
+        r.name,
+        r.email,
+        r.date_of_birth,
+        r.mobile_number,
+        r.parent_mobile_1,
+        r.parent_mobile_2,
+        r.department,
+        r.hostel_block,
+        r.reason,
+      ]
+        .map(esc)
+        .join(',')
+    );
+    const csv = `\uFEFF${headers.join(',')}\r\n${rows.join('\r\n')}`;
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `failed-${activeRole.toLowerCase()}-import-records.csv`;
+    a.click();
+    window.URL.revokeObjectURL(url);
+  };
+
+  const handleBulkImport = async (e) => {
+    e.preventDefault();
+    if (!importFile) {
+      addToast('Please select a .csv or .xlsx file', 'warning');
+      return;
+    }
+    setImporting(true);
+    setImportReport(null);
+    try {
+      const formData = new FormData();
+      formData.append('file', importFile);
+      formData.append('role', activeRole);
+
+      const res = await fetch(`${apiUrl}/api/auth/accounts/import`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
+      });
+
+      const data = await res.json().catch(() => null);
+      if (res.ok) {
+        setImportReport(data);
+        setImportFile(null);
+        addToast(data?.message || 'Bulk import processed', data.failedCount > 0 ? 'warning' : 'success');
+        fetchAccounts();
+      } else {
+        addToast(data?.message || 'Bulk import failed', 'error');
+      }
+    } catch {
+      addToast('Network error during bulk import', 'error');
+    } finally {
+      setImporting(false);
+    }
+  };
 
   return (
     <div className="glass-card p-6 space-y-6">
@@ -221,6 +333,95 @@ const AccountManagementPanel = () => {
           </button>
         </div>
       </form>
+
+      {/* Bulk Import (.xlsx / .csv) */}
+      <div className="pt-4 border-t border-zinc-100 dark:border-dark-border space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h4 className="text-sm font-semibold text-zinc-800 dark:text-zinc-200 flex items-center gap-2">
+              <UploadCloud size={16} className="text-primary-600" />
+              Bulk Account Import (.xlsx / .csv)
+            </h4>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              Temporary password <code className="font-mono">password123</code> is assigned with mandatory change on first login.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={downloadTemplate}
+            className="btn-secondary text-xs py-1.5 px-3 inline-flex items-center gap-1.5 self-start"
+          >
+            <Download size={14} /> Sample Template (.csv)
+          </button>
+        </div>
+
+        <form onSubmit={handleBulkImport} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          <input
+            type="file"
+            accept=".csv,.xlsx"
+            onChange={(e) => setImportFile(e.target.files?.[0] || null)}
+            className="input-field text-xs py-2 flex-1"
+          />
+          <button
+            type="submit"
+            disabled={importing || !importFile}
+            className="btn-primary text-xs py-2 px-4 inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+          >
+            <UploadCloud size={15} />
+            {importing ? 'Importing...' : `Import ${activeRole}s`}
+          </button>
+        </form>
+
+        {importReport && (
+          <div className="p-4 rounded-xl bg-zinc-50 dark:bg-zinc-900/50 border border-zinc-200 dark:border-dark-border space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-4 text-xs font-medium">
+                <span className="text-zinc-600 dark:text-zinc-300">Total: {importReport.total}</span>
+                <span className="text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1">
+                  <CheckCircle2 size={14} /> Created: {importReport.successCount}
+                </span>
+                <span className="text-red-600 dark:text-red-400 inline-flex items-center gap-1">
+                  <AlertTriangle size={14} /> Failed: {importReport.failedCount}
+                </span>
+              </div>
+              {importReport.failedCount > 0 && (
+                <button
+                  type="button"
+                  onClick={downloadFailedRecords}
+                  className="btn-secondary text-xs py-1 px-2.5 inline-flex items-center gap-1.5"
+                >
+                  <Download size={13} /> Download Failed Records (.csv)
+                </button>
+              )}
+            </div>
+
+            {importReport.failedRecords?.length > 0 && (
+              <div className="overflow-x-auto max-h-56">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="border-b border-zinc-200 dark:border-dark-border text-zinc-500">
+                      <th className="py-1.5 pr-3">Row</th>
+                      <th className="py-1.5 pr-3">Name</th>
+                      <th className="py-1.5 pr-3">Email</th>
+                      <th className="py-1.5 pr-3">Failure Reason</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-200/60 dark:divide-dark-border">
+                    {importReport.failedRecords.map((rec, idx) => (
+                      <tr key={idx}>
+                        <td className="py-1.5 pr-3 font-mono text-zinc-500">#{rec.rowNumber}</td>
+                        <td className="py-1.5 pr-3 text-zinc-800 dark:text-zinc-200">{rec.name || '—'}</td>
+                        <td className="py-1.5 pr-3 text-zinc-600 dark:text-zinc-400">{rec.email || '—'}</td>
+                        <td className="py-1.5 pr-3 text-red-600 dark:text-red-400">{rec.reason}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
 
       <div className="pt-4 border-t border-zinc-100 dark:border-dark-border">
         <h4 className="text-sm font-semibold text-zinc-700 dark:text-zinc-300 mb-3 flex items-center gap-2">

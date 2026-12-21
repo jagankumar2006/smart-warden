@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Check, X, FileText, User } from 'lucide-react';
+import { Check, X, FileText, User, Phone } from 'lucide-react';
 import useAuthStore from '../../store/useAuthStore';
 import useToastStore from '../../store/useToastStore';
 import RejectReasonModal from '../../components/ui/RejectReasonModal';
@@ -41,6 +41,30 @@ const MentorDashboard = () => {
   }, [token]);
 
   if (initialLoading) return <DashboardSkeleton />;
+
+  const handleCallParent = async (pass) => {
+    const parentNumber = pass.student?.parent_mobile_1 || pass.student?.emergency_contact;
+    if (!parentNumber) {
+      addToast('No parent mobile number registered for this student.', 'warning');
+      return;
+    }
+
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(parentNumber);
+      } else {
+        const el = document.createElement('textarea');
+        el.value = parentNumber;
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        el.remove();
+      }
+      addToast('Parent mobile number copied successfully', 'success');
+    } catch {
+      addToast(`Parent mobile: ${parentNumber}`, 'info');
+    }
+  };
 
   const handleAction = async (id, action, rejectionReason = '') => {
     setLoadingId(id);
@@ -178,6 +202,62 @@ const MentorDashboard = () => {
             </div>
           </div>
 
+          {pendingPasses.length > 0 && (
+            <div className="glass-card p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-bold dark:text-white">
+                  Pending Student Applications ({pendingPasses.length})
+                </h3>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm border-collapse">
+                  <thead>
+                    <tr className="border-b border-zinc-200 dark:border-dark-border text-xs uppercase text-zinc-500">
+                      <th className="py-2.5 pr-3">Student</th>
+                      <th className="py-2.5 pr-3">Reason</th>
+                      <th className="py-2.5 pr-3">Out / Expected In</th>
+                      <th className="py-2.5 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-100 dark:divide-dark-border">
+                    {pendingPasses.map((pass) => (
+                      <tr key={pass.id}>
+                        <td className="py-3 pr-3 font-medium dark:text-white">
+                          <div>{pass.student.name}</div>
+                          <div className="text-xs text-zinc-500">{pass.student.hostel_block || '—'}</div>
+                        </td>
+                        <td className="py-3 pr-3 text-xs text-zinc-600 dark:text-zinc-300 max-w-xs truncate">
+                          {pass.reason}
+                        </td>
+                        <td className="py-3 pr-3 text-xs text-zinc-500 whitespace-nowrap">
+                          <div>Out: {new Date(pass.out_date).toLocaleString()}</div>
+                          <div>In: {new Date(pass.return_date).toLocaleString()}</div>
+                        </td>
+                        <td className="py-3 text-right space-x-2 whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => handleCallParent(pass)}
+                            className="btn-secondary text-xs py-1 px-2.5 inline-flex items-center gap-1"
+                          >
+                            <Phone size={13} /> Call Parent
+                          </button>
+                          <button
+                            type="button"
+                            disabled={loadingId === pass.id}
+                            onClick={() => handleAction(pass.id, 'approve')}
+                            className="btn-primary text-xs py-1 px-2.5 inline-flex items-center gap-1"
+                          >
+                            <Check size={13} /> Approve
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
           <AccountManagementPanel />
         </div>
       ) : (
@@ -258,7 +338,15 @@ const MentorDashboard = () => {
                       )}
                     </div>
 
-                    <div className="mt-6 flex space-x-3 pt-4 border-t border-zinc-100 dark:border-dark-border">
+                    <div className="mt-6 flex flex-wrap gap-2 pt-4 border-t border-zinc-100 dark:border-dark-border">
+                      <button
+                        type="button"
+                        onClick={() => handleCallParent(pass)}
+                        className="flex items-center justify-center px-3 py-2.5 btn-secondary text-sm"
+                        title="Copy parent's mobile number"
+                      >
+                        <Phone size={16} className="mr-1.5 text-primary-600" /> Call Parent
+                      </button>
                       <button
                         disabled={loadingId === pass.id}
                         onClick={() => setRejectTarget(pass)}
@@ -307,6 +395,15 @@ const MentorDashboard = () => {
                     {pass.rejection_reason && (
                       <p className="text-xs text-red-500 mt-2">Rejection Reason: {pass.rejection_reason}</p>
                     )}
+                    <div className="mt-3 pt-3 border-t border-zinc-100 dark:border-dark-border flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => handleCallParent(pass)}
+                        className="btn-secondary text-xs py-1.5 px-3 inline-flex items-center gap-1.5"
+                      >
+                        <Phone size={13} /> Call Parent
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
