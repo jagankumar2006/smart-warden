@@ -34,6 +34,10 @@ const AccountManagementPanel = () => {
   const [targetRole, setTargetRole] = useState(allowedRoles[0]?.value || '');
   const [department, setDepartment] = useState(user?.department || '');
   const [hostelBlock, setHostelBlock] = useState('');
+  const [dateOfBirth, setDateOfBirth] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [parentMobile1, setParentMobile1] = useState('');
+  const [parentMobile2, setParentMobile2] = useState('');
 
   const [importFile, setImportFile] = useState(null);
   const [importing, setImporting] = useState(false);
@@ -75,6 +79,10 @@ const AccountManagementPanel = () => {
         role: targetRole || allowedRoles[0].value,
         ...(department ? { department: department.trim() } : {}),
         ...(hostelBlock ? { hostel_block: hostelBlock.trim() } : {}),
+        ...(dateOfBirth ? { date_of_birth: dateOfBirth } : {}),
+        ...(phoneNumber ? { phone_number: phoneNumber.trim() } : {}),
+        ...(parentMobile1 ? { parent_mobile_1: parentMobile1.trim() } : {}),
+        ...(parentMobile2 ? { parent_mobile_2: parentMobile2.trim() } : {}),
       };
 
       const res = await fetch(`${apiUrl}/api/auth/accounts`, {
@@ -93,6 +101,10 @@ const AccountManagementPanel = () => {
         setEmail('');
         setPassword('');
         setHostelBlock('');
+        setDateOfBirth('');
+        setPhoneNumber('');
+        setParentMobile1('');
+        setParentMobile2('');
         fetchAccounts();
       } else {
         addToast(data?.message || 'Failed to create account', 'error');
@@ -327,6 +339,62 @@ const AccountManagementPanel = () => {
               className="input-field text-sm"
             />
           </div>
+        )}
+
+        <div>
+          <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+            Date of Birth
+          </label>
+          <input
+            type="date"
+            value={dateOfBirth}
+            onChange={(e) => setDateOfBirth(e.target.value)}
+            className="input-field text-sm"
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+            Mobile Number
+          </label>
+          <input
+            type="tel"
+            value={phoneNumber}
+            onChange={(e) => setPhoneNumber(e.target.value)}
+            placeholder="e.g. 9840012345"
+            className="input-field text-sm"
+          />
+        </div>
+
+        {activeRole === 'STUDENT' && (
+          <>
+            <div>
+              <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+                Parent Mobile Number 1 *
+              </label>
+              <input
+                type="tel"
+                required
+                value={parentMobile1}
+                onChange={(e) => setParentMobile1(e.target.value)}
+                placeholder="Mandatory parent mobile"
+                className="input-field text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">
+                Parent Mobile Number 2 (Optional)
+              </label>
+              <input
+                type="tel"
+                value={parentMobile2}
+                onChange={(e) => setParentMobile2(e.target.value)}
+                placeholder="Optional alternate mobile"
+                className="input-field text-sm"
+              />
+            </div>
+          </>
         )}
 
         <div className="md:col-span-2 lg:col-span-3 flex justify-end">

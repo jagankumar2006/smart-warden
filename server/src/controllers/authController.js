@@ -28,7 +28,18 @@ exports.register = async (req, res) => {
 
 exports.createManagedAccount = async (req, res) => {
   try {
-    const { name, email, password, role: targetRole, department, hostel_block } = req.body;
+    const {
+      name,
+      email,
+      password,
+      role: targetRole,
+      department,
+      hostel_block,
+      date_of_birth,
+      phone_number,
+      parent_mobile_1,
+      parent_mobile_2,
+    } = req.body;
     const creator = req.user;
     const allowedTargets = ALLOWED_CREATION_MAP[creator.role] || [];
 
@@ -69,10 +80,34 @@ exports.createManagedAccount = async (req, res) => {
       if (targetRole !== 'WARDEN') assignedBlock = null;
     }
 
+    const dobNormalized = date_of_birth ? normalizeDateOfBirth(date_of_birth) : null;
+    if (date_of_birth && !dobNormalized) {
+      return res.status(400).json({ message: 'Invalid Date of Birth format' });
+    }
+
     await db.execute(
-      `INSERT INTO User (id, name, email, password, role, department, hostel_block, mentor_id, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [userId, name, email, hashedPassword, targetRole, assignedDept, assignedBlock, assignedMentorId, date, date]
+      `INSERT INTO User (
+         id, name, email, password, role, department, hostel_block, mentor_id,
+         phone_number, date_of_birth, parent_mobile_1, parent_mobile_2, must_change_password,
+         created_at, updated_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        userId,
+        name,
+        email,
+        hashedPassword,
+        targetRole,
+        assignedDept,
+        assignedBlock,
+        assignedMentorId,
+        phone_number || null,
+        dobNormalized,
+        parent_mobile_1 || null,
+        parent_mobile_2 || null,
+        password === 'password123',
+        date,
+        date,
+      ]
     );
 
     await logAction({
