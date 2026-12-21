@@ -140,7 +140,10 @@ const AccountManagementPanel = () => {
   const downloadFailedRecords = () => {
     if (!importReport?.failedRecords?.length) return;
     const esc = (v) => {
-      const s = String(v ?? '');
+      let s = String(v ?? '');
+      if (/^[=+\-@\t\r]/.test(s)) {
+        s = `'${s}`;
+      }
       return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
     };
     const headers = [

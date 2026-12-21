@@ -477,11 +477,23 @@ exports.verifyQr = async (req, res) => {
     }
 
     if (rows.length === 0 && (idCandidate || tokenCandidate)) {
-      const lookup = idCandidate || tokenCandidate;
+      const lookup = (idCandidate || tokenCandidate).trim();
+      if (lookup.length < 8) {
+        return res.status(400).json({
+          valid: false,
+          message: 'Please enter at least 8 characters of the Pass ID or scan the full QR code.',
+        });
+      }
       const [byId] = await db.execute(`${BASE_SELECT} WHERE gp.id = ? OR gp.id LIKE ?`, [
         lookup,
         `${lookup}%`,
       ]);
+      if (byId.length > 1) {
+        return res.status(400).json({
+          valid: false,
+          message: 'Ambiguous Pass ID prefix. Please enter the full Pass ID or scan the QR code.',
+        });
+      }
       rows = byId;
     }
 

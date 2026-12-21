@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Mail, Shield, Building, Lock, Phone } from 'lucide-react';
 import { useForm } from 'react-hook-form';
@@ -20,13 +20,20 @@ const Settings = () => {
   const { addToast } = useToastStore();
   const fileInputRef = useRef(null);
 
-  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm({
+  const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm({
     resolver: zodResolver(profileSchema),
     defaultValues: {
       phone_number: user?.phone_number || '',
       emergency_contact: user?.emergency_contact || ''
     }
   });
+
+  useEffect(() => {
+    reset({
+      phone_number: user?.phone_number || '',
+      emergency_contact: user?.emergency_contact || '',
+    });
+  }, [user?.phone_number, user?.emergency_contact, reset]);
 
   const onUpdateProfile = async (data) => {
     try {
@@ -274,6 +281,7 @@ const Settings = () => {
                   onChange={(e) => setNewPassword(e.target.value)}
                   className="input-field"
                   placeholder="••••••••"
+                  minLength={6}
                   required
                 />
               </div>

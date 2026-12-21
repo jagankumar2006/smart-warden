@@ -1,13 +1,16 @@
 import { useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useNavigate } from 'react-router-dom';
 import Sidebar from '../components/layout/Sidebar';
 import useAuthStore from '../store/useAuthStore';
+import useNotificationStore from '../store/useNotificationStore';
 import { Bell, Menu } from 'lucide-react';
 import CollegeBranding from '../components/ui/CollegeBranding';
 import NotificationPermissionBanner from '../components/ui/NotificationPermissionBanner';
 
 const DashboardLayout = () => {
   const { user } = useAuthStore();
+  const { unreadCount } = useNotificationStore();
+  const navigate = useNavigate();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   return (
@@ -32,9 +35,16 @@ const DashboardLayout = () => {
             </div>
           </div>
           <div className="flex items-center space-x-2 md:space-x-4">
-            <button className="relative p-2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-white transition-colors">
+            <button
+              type="button"
+              onClick={() => navigate('/notifications')}
+              aria-label="View notifications"
+              className="relative p-2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-white transition-colors"
+            >
               <Bell size={20} />
-              <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
+              {unreadCount > 0 && (
+                <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
+              )}
             </button>
             <div className="flex items-center space-x-3">
               <div className="w-8 h-8 rounded-full bg-primary-100 dark:bg-primary-900 flex items-center justify-center overflow-hidden">

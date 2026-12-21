@@ -19,7 +19,20 @@ const useAuthStore = create((set) => ({
   },
 
   logout: () => {
+    const currentToken = localStorage.getItem('token');
+    const deviceToken = localStorage.getItem('sw_device_token');
+    if (currentToken && deviceToken && import.meta.env.VITE_API_URL) {
+      fetch(`${import.meta.env.VITE_API_URL}/api/auth/device-tokens`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${currentToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ token: deviceToken }),
+      }).catch(() => {});
+    }
     localStorage.removeItem('token');
+    localStorage.removeItem('notif_banner_dismissed');
     set({
       user: null,
       token: null,

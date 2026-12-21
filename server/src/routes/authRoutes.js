@@ -17,6 +17,13 @@ const loginLimiter = createRateLimiter({
 const memoryUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const lower = (file.originalname || '').toLowerCase();
+    if (lower.endsWith('.csv') || lower.endsWith('.xlsx')) {
+      return cb(null, true);
+    }
+    return cb(new Error('Only .csv or .xlsx files are allowed for bulk import'));
+  },
 });
 
 /**

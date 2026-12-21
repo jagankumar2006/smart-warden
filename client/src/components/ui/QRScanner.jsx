@@ -5,39 +5,43 @@ const qrcodeRegionId = 'html5qr-code-full-region';
 
 const QRScanner = ({ fps = 10, qrbox = 250, aspectRatio = 1.0, disableFlip = false, onScanSuccess, onScanFailure }) => {
   const scannerRef = useRef(null);
+  const onSuccessRef = useRef(onScanSuccess);
+  const onFailureRef = useRef(onScanFailure);
 
   useEffect(() => {
-    // Configuration for the scanner
+    onSuccessRef.current = onScanSuccess;
+    onFailureRef.current = onScanFailure;
+  }, [onScanSuccess, onScanFailure]);
+
+  useEffect(() => {
     const config = { fps, qrbox, aspectRatio, disableFlip };
 
-    // Initialize the scanner
     if (!scannerRef.current) {
       scannerRef.current = new Html5QrcodeScanner(qrcodeRegionId, config, false);
-      
+
       scannerRef.current.render(
         (decodedText, decodedResult) => {
-          if (onScanSuccess) {
-            onScanSuccess(decodedText, decodedResult);
+          if (onSuccessRef.current) {
+            onSuccessRef.current(decodedText, decodedResult);
           }
         },
         (errorMessage) => {
-          if (onScanFailure) {
-            onScanFailure(errorMessage);
+          if (onFailureRef.current) {
+            onFailureRef.current(errorMessage);
           }
         }
       );
     }
 
-    // Cleanup when component unmounts
     return () => {
       if (scannerRef.current) {
-        scannerRef.current.clear().catch(error => {
+        scannerRef.current.clear().catch((error) => {
           console.error('Failed to clear html5QrcodeScanner. ', error);
         });
         scannerRef.current = null;
       }
     };
-  }, [fps, qrbox, aspectRatio, disableFlip, onScanSuccess, onScanFailure]);
+  }, [fps, qrbox, aspectRatio, disableFlip]);
 
   return (
     <div className="w-full overflow-hidden rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700">

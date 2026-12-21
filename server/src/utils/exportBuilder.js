@@ -14,7 +14,10 @@ const getIsoWeekKey = (input = new Date()) => {
 };
 
 const escapeCsvCell = (val) => {
-  const str = val === null || val === undefined ? '' : String(val);
+  let str = val === null || val === undefined ? '' : String(val);
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
   if (/[",\r\n]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }

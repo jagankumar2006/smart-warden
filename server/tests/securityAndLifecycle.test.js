@@ -416,5 +416,23 @@ describe('Smart Warden — RBAC, Security, QR & Export Verification', () => {
       await adminController.updateUser(req, res);
       expect(res.status).toHaveBeenCalledWith(403);
     });
+
+    test('neutralizes CSV formula injection and rejects short/ambiguous QR prefix lookups', async () => {
+      const csv = buildCsvBuffer([], ['Name', 'Reason'], [['=HYPERLINK("http://evil")', '+1+1']]).toString('utf8');
+      expect(csv).toContain("'=HYPERLINK");
+      expect(csv).toContain("'+1+1");
+
+      const dbSpy = jest.spyOn(db, 'execute').mockImplementation(async (sql) => {
+        if (sql.includes('UPDATE GatePass')) return [{ affectedRows: 0 }];
+        return [[]];
+      });
+      const shortRes = makeRes();
+      await gatePassController.verifyQr(
+        { user: { userId: 'sec-1', role: 'SECURITY' }, body: { qr_payload: 'abc' }, ip: '127.0.0.1' },
+        shortRes
+      );
+      dbSpy.mockRestore();
+      expect(shortRes.status).toHaveBeenCalledWith(400);
+    });
   });
 });

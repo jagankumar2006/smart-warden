@@ -15,9 +15,10 @@ app.use(cors({
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Make uploads directory accessible
+// Make uploads directory accessible (authenticated only)
 const path = require('path');
-app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+const { protect } = require('./middleware/authMiddleware');
+app.use('/uploads', protect, express.static(path.join(__dirname, '../uploads')));
 
 // Basic route
 app.get('/api/health', (req, res) => {
