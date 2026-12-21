@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { UserPlus, Users, ShieldCheck, UploadCloud, Download, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { UserPlus, Users, ShieldCheck, UploadCloud, Download, AlertTriangle, CheckCircle2, Search } from 'lucide-react';
 import useAuthStore from '../../store/useAuthStore';
 import useToastStore from '../../store/useToastStore';
 
@@ -15,7 +15,7 @@ const ROLE_OPTIONS = {
 
 const PANEL_TITLES = {
   ADMIN: 'Create HOD, Warden & Security Accounts',
-  HOD: 'Manage Department Mentors',
+  HOD: 'Manage Department Mentors & Students',
   MENTOR: 'Manage Assigned Students',
 };
 
@@ -25,6 +25,8 @@ const AccountManagementPanel = () => {
   const allowedRoles = ROLE_OPTIONS[user?.role] || [];
 
   const [accounts, setAccounts] = useState([]);
+  const [accountSearch, setAccountSearch] = useState('');
+  const [roleFilter, setRoleFilter] = useState('ALL');
   const [loadingList, setLoadingList] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
@@ -495,56 +497,124 @@ const AccountManagementPanel = () => {
       </div>
 
       <div className="pt-4 border-t border-zinc-100 dark:border-dark-border">
-        <h4 className="text-sm font-semibold text-zinc-700 dark:text-zinc-300 mb-3 flex items-center gap-2">
-          <Users size={15} /> Provisioned Accounts ({accounts.length})
-        </h4>
-        {loadingList ? (
-          <p className="text-xs text-zinc-500 py-3">Loading accounts...</p>
-        ) : accounts.length === 0 ? (
-          <p className="text-xs text-zinc-500 py-3">No accounts provisioned under your scope yet.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="border-b border-zinc-200 dark:border-dark-border text-zinc-500 uppercase">
-                  <th className="py-2 pr-3">Name</th>
-                  <th className="py-2 pr-3">Email</th>
-                  <th className="py-2 pr-3">Role</th>
-                  <th className="py-2 pr-3">DOB</th>
-                  <th className="py-2 pr-3">Contact</th>
-                  <th className="py-2 pr-3">Dept / Block</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-100 dark:divide-dark-border">
-                {accounts.map((acc) => (
-                  <tr key={acc.id}>
-                    <td className="py-2.5 pr-3 font-medium text-zinc-900 dark:text-white">{acc.name}</td>
-                    <td className="py-2.5 pr-3 text-zinc-500">{acc.email}</td>
-                    <td className="py-2.5 pr-3">
-                      <span className="px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 font-semibold">
-                        {acc.role}
-                      </span>
-                    </td>
-                    <td className="py-2.5 pr-3 text-zinc-500 whitespace-nowrap">
-                      {acc.date_of_birth ? new Date(acc.date_of_birth).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
-                    </td>
-                    <td className="py-2.5 pr-3 text-zinc-500">
-                      <div>{acc.phone_number || '—'}</div>
-                      {acc.parent_mobile_1 && (
-                        <div className="text-[11px] text-zinc-400">
-                          Parent: {acc.parent_mobile_1}{acc.parent_mobile_2 ? ` / ${acc.parent_mobile_2}` : ''}
-                        </div>
+        {(() => {
+          const q = accountSearch.trim().toLowerCase();
+          const distinctRoles = Array.from(new Set(accounts.map((a) => a.role)));
+          const filteredAccounts = accounts.filter((acc) => {
+            if (roleFilter !== 'ALL' && acc.role !== roleFilter) return false;
+            if (!q) return true;
+            return (
+              acc.name?.toLowerCase().includes(q) ||
+              acc.email?.toLowerCase().includes(q) ||
+              acc.phone_number?.toLowerCase().includes(q) ||
+              acc.parent_mobile_1?.toLowerCase().includes(q) ||
+              acc.department?.toLowerCase().includes(q) ||
+              acc.hostel_block?.toLowerCase().includes(q) ||
+              acc.mentor_name?.toLowerCase().includes(q)
+            );
+          });
+
+          return (
+            <>
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 mb-3">
+                <h4 className="text-sm font-semibold text-zinc-700 dark:text-zinc-300 flex items-center gap-2">
+                  <Users size={15} /> Provisioned Accounts ({filteredAccounts.length}{filteredAccounts.length !== accounts.length ? ` of ${accounts.length}` : ''})
+                </h4>
+                {accounts.length > 0 && (
+                  <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+                    <div className="relative w-full sm:w-64">
+                      <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={accountSearch}
+                        onChange={(e) => setAccountSearch(e.target.value)}
+                        placeholder="Search name, email, phone..."
+                        className="input-field pl-8 pr-7 py-1 text-xs w-full"
+                      />
+                      {accountSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setAccountSearch('')}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 text-xs"
+                          aria-label="Clear account search"
+                        >
+                          ✕
+                        </button>
                       )}
-                    </td>
-                    <td className="py-2.5 pr-3 text-zinc-500">
-                      {[acc.department, acc.hostel_block].filter(Boolean).join(' • ') || '—'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+                    </div>
+                    {distinctRoles.length > 1 && (
+                      <select
+                        value={roleFilter}
+                        onChange={(e) => setRoleFilter(e.target.value)}
+                        className="input-field py-1 px-2.5 text-xs sm:w-32"
+                        aria-label="Filter provisioned accounts by role"
+                      >
+                        <option value="ALL">All Roles</option>
+                        {distinctRoles.map((r) => (
+                          <option key={r} value={r}>{r}</option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                )}
+              </div>
+              {loadingList ? (
+                <p className="text-xs text-zinc-500 py-3">Loading accounts...</p>
+              ) : accounts.length === 0 ? (
+                <p className="text-xs text-zinc-500 py-3">No accounts provisioned under your scope yet.</p>
+              ) : filteredAccounts.length === 0 ? (
+                <p className="text-xs text-zinc-500 py-3">No provisioned accounts match your search.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr className="border-b border-zinc-200 dark:border-dark-border text-zinc-500 uppercase">
+                        <th className="py-2 pr-4">Account</th>
+                        <th className="py-2 px-4">Details</th>
+                        <th className="py-2 px-4">Role</th>
+                        <th className="py-2 pl-4">Dept / Block</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-100 dark:divide-dark-border">
+                      {filteredAccounts.map((acc) => (
+                        <tr key={acc.id}>
+                          <td className="py-2.5 pr-4">
+                            <div className="font-medium text-zinc-900 dark:text-white">{acc.name}</div>
+                            <div className="text-[11px] text-zinc-500">{acc.email}</div>
+                          </td>
+                          <td className="py-2.5 px-4 text-zinc-500 space-y-0.5">
+                            <div className="whitespace-nowrap">
+                              DOB: {acc.date_of_birth ? new Date(acc.date_of_birth).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
+                            </div>
+                            <div className="whitespace-nowrap">
+                              Phone: {acc.phone_number || '—'}
+                            </div>
+                            {acc.parent_mobile_1 && (
+                              <div className="whitespace-nowrap text-[11px] text-zinc-400">
+                                Parent: {acc.parent_mobile_1}{acc.parent_mobile_2 ? ` / ${acc.parent_mobile_2}` : ''}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-4">
+                            <span className="px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 font-semibold whitespace-nowrap">
+                              {acc.role}
+                            </span>
+                          </td>
+                          <td className="py-2.5 pl-4 text-zinc-500">
+                            <div>{[acc.department, acc.hostel_block].filter(Boolean).join(' • ') || '—'}</div>
+                            {acc.role === 'STUDENT' && acc.mentor_name && (
+                              <div className="text-[11px] text-zinc-400">Mentor: {acc.mentor_name}</div>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
+          );
+        })()}
       </div>
     </div>
   );

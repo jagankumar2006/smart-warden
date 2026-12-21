@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { Users, FileText, Settings, ShieldAlert, Edit2, Trash2, CheckCircle, XCircle, BarChart2, Activity, MapPin } from 'lucide-react';
+import { Users, FileText, Settings, ShieldAlert, Edit2, Trash2, CheckCircle, XCircle, BarChart2, Activity, MapPin, Search } from 'lucide-react';
 import useAuthStore from '../../store/useAuthStore';
 import useToastStore from '../../store/useToastStore';
 import AuditLogsTab from './AuditLogsTab';
@@ -20,6 +20,8 @@ const AdminDashboard = () => {
   const [editMentorId, setEditMentorId] = useState('');
   const [confirmDeleteUser, setConfirmDeleteUser] = useState(null);
   const [deletingUserId, setDeletingUserId] = useState(null);
+  const [userSearch, setUserSearch] = useState('');
+  const [roleFilter, setRoleFilter] = useState('ALL');
   const [activeTab, setActiveTab] = useState('overview');
 
   const fetchData = useCallback(async () => {
@@ -109,6 +111,20 @@ const AdminDashboard = () => {
   const totalUsers = Object.values(stats.users || {}).reduce((a, b) => a + b, 0);
   const totalPasses = Object.values(stats.passes || {}).reduce((a, b) => a + b, 0);
   const pendingPasses = (stats.passes?.PENDING_HOD || 0) + (stats.passes?.PENDING_WARDEN || 0);
+
+  const filteredUsers = users.filter((u) => {
+    if (roleFilter !== 'ALL' && u.role !== roleFilter) return false;
+    if (!userSearch.trim()) return true;
+    const q = userSearch.trim().toLowerCase();
+    return (
+      u.name?.toLowerCase().includes(q) ||
+      u.email?.toLowerCase().includes(q) ||
+      u.phone_number?.toLowerCase().includes(q) ||
+      u.parent_mobile_1?.toLowerCase().includes(q) ||
+      u.department?.toLowerCase().includes(q) ||
+      u.block?.toLowerCase().includes(q)
+    );
+  });
 
   if (loading) {
     return <div className="flex justify-center items-center h-full"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div></div>;
@@ -237,31 +253,88 @@ const AdminDashboard = () => {
 
       {/* User Management */}
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="glass-card p-6">
-        <h2 className="text-xl font-bold dark:text-white mb-6 flex items-center gap-2">
-          <Settings className="text-primary-500" />
-          User Management
-        </h2>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+          <h2 className="text-xl font-bold dark:text-white flex items-center gap-2">
+            <Settings className="text-primary-500" />
+            User Management
+            <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
+              ({filteredUsers.length}{filteredUsers.length !== users.length ? ` of ${users.length}` : ''})
+            </span>
+          </h2>
+
+          <div className="flex flex-col sm:flex-row gap-2.5 w-full sm:w-auto">
+            <div className="relative flex-1 sm:w-64">
+              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+              <input
+                type="text"
+                value={userSearch}
+                onChange={(e) => setUserSearch(e.target.value)}
+                placeholder="Search name, email, phone, dept..."
+                className="input-field pl-9 pr-8 py-1.5 text-sm w-full"
+              />
+              {userSearch && (
+                <button
+                  type="button"
+                  onClick={() => setUserSearch('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-xs"
+                  aria-label="Clear user search"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+            <select
+              value={roleFilter}
+              onChange={(e) => setRoleFilter(e.target.value)}
+              className="input-field py-1.5 px-3 text-sm sm:w-40"
+              aria-label="Filter users by role"
+            >
+              <option value="ALL">All Roles</option>
+              <option value="STUDENT">STUDENT</option>
+              <option value="MENTOR">MENTOR</option>
+              <option value="HOD">HOD</option>
+              <option value="WARDEN">WARDEN</option>
+              <option value="SECURITY">SECURITY</option>
+              <option value="ADMIN">ADMIN</option>
+            </select>
+          </div>
+        </div>
         
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b dark:border-gray-700 text-gray-500 dark:text-gray-400 text-sm">
-                <th className="pb-3 font-medium">Name</th>
-                <th className="pb-3 font-medium">Email</th>
-                <th className="pb-3 font-medium">Role</th>
-                <th className="pb-3 font-medium">DOB</th>
-                <th className="pb-3 font-medium">Contact</th>
-                <th className="pb-3 font-medium">Department/Block</th>
-                <th className="pb-3 font-medium">Assigned Mentor</th>
-                <th className="pb-3 font-medium text-right">Actions</th>
+              <tr className="border-b dark:border-gray-700 text-gray-500 dark:text-gray-400 text-xs uppercase tracking-wider">
+                <th className="pb-3 pr-4 font-semibold">User</th>
+                <th className="pb-3 px-4 font-semibold">Details</th>
+                <th className="pb-3 px-4 font-semibold">Role</th>
+                <th className="pb-3 px-4 font-semibold">Dept / Mentor</th>
+                <th className="pb-3 pl-4 font-semibold text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {users.map(u => (
+              {filteredUsers.map(u => (
                 <tr key={u.id} className="border-b dark:border-gray-800/50 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
-                  <td className="py-4 font-medium dark:text-white">{u.name}</td>
-                  <td className="py-4 text-gray-600 dark:text-gray-400 text-sm">{u.email}</td>
-                  <td className="py-4">
+                  <td className="py-4 pr-4">
+                    <div className="font-medium dark:text-white">{u.name}</div>
+                    <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{u.email}</div>
+                  </td>
+                  <td className="py-4 px-4 text-gray-600 dark:text-gray-400 text-xs space-y-1">
+                    <div className="whitespace-nowrap">
+                      <span className="text-gray-400 dark:text-gray-500">DOB:</span>{' '}
+                      {u.date_of_birth ? new Date(u.date_of_birth).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
+                    </div>
+                    <div className="whitespace-nowrap">
+                      <span className="text-gray-400 dark:text-gray-500">Phone:</span>{' '}
+                      {u.phone_number || '—'}
+                    </div>
+                    {u.parent_mobile_1 && (
+                      <div className="whitespace-nowrap text-gray-500 dark:text-gray-400">
+                        <span className="text-gray-400 dark:text-gray-500">Parent:</span>{' '}
+                        {u.parent_mobile_1}{u.parent_mobile_2 ? ` / ${u.parent_mobile_2}` : ''}
+                      </div>
+                    )}
+                  </td>
+                  <td className="py-4 px-4">
                     {editingUserId === u.id ? (
                       <select 
                         value={editRole} 
@@ -276,7 +349,7 @@ const AdminDashboard = () => {
                         <option value="ADMIN">ADMIN</option>
                       </select>
                     ) : (
-                      <span className={`px-2 py-1 rounded-full text-xs font-semibold
+                      <span className={`px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap
                         ${u.role === 'ADMIN' ? 'bg-zinc-200 text-zinc-800 dark:bg-zinc-700 dark:text-zinc-100' :
                           u.role === 'MENTOR' ? 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/40 dark:text-cyan-300' :
                           u.role === 'HOD' ? 'bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300' :
@@ -289,26 +362,13 @@ const AdminDashboard = () => {
                       </span>
                     )}
                   </td>
-                  <td className="py-4 text-gray-600 dark:text-gray-400 text-sm whitespace-nowrap">
-                    {u.date_of_birth ? new Date(u.date_of_birth).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
-                  </td>
-                  <td className="py-4 text-gray-600 dark:text-gray-400 text-sm">
-                    <div>{u.phone_number || '—'}</div>
-                    {u.parent_mobile_1 && (
-                      <div className="text-xs text-gray-400 dark:text-gray-500">
-                        Parent: {u.parent_mobile_1}{u.parent_mobile_2 ? ` / ${u.parent_mobile_2}` : ''}
-                      </div>
-                    )}
-                  </td>
-                  <td className="py-4 text-gray-600 dark:text-gray-400 text-sm">
-                    {u.department ? u.department : u.block ? `Block ${u.block}` : '-'}
-                  </td>
-                  <td className="py-4 text-gray-600 dark:text-gray-400 text-sm">
+                  <td className="py-4 px-4 text-gray-600 dark:text-gray-400 text-sm">
+                    <div>{u.department ? u.department : u.block ? `Block ${u.block}` : '—'}</div>
                     {editingUserId === u.id && editRole === 'STUDENT' ? (
                       <select
                         value={editMentorId}
                         onChange={(e) => setEditMentorId(e.target.value)}
-                        className="input-field py-1 px-2 text-sm"
+                        className="input-field py-1 px-2 text-xs mt-1.5"
                       >
                         <option value="">Unassigned</option>
                         {users
@@ -320,35 +380,35 @@ const AdminDashboard = () => {
                           ))}
                       </select>
                     ) : u.role === 'STUDENT' ? (
-                      users.find((m) => m.id === u.mentor_id)?.name || 'Unassigned'
-                    ) : (
-                      '—'
-                    )}
+                      <div className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
+                        Mentor: {users.find((m) => m.id === u.mentor_id)?.name || 'Unassigned'}
+                      </div>
+                    ) : null}
                   </td>
-                  <td className="py-4 text-right">
+                  <td className="py-4 pl-4 text-right whitespace-nowrap">
                     {u.id === user.id ? (
                       <span className="text-xs font-medium text-gray-400 dark:text-gray-500">Current account</span>
                     ) : editingUserId === u.id ? (
                       <div className="flex justify-end gap-2">
-                        <button onClick={() => handleUpdateRole(u.id)} className="p-1 text-green-600 hover:bg-green-50 rounded">
+                        <button onClick={() => handleUpdateRole(u.id)} className="p-1.5 text-green-600 hover:bg-green-50 rounded">
                           <CheckCircle size={18} />
                         </button>
-                        <button onClick={() => setEditingUserId(null)} className="p-1 text-red-600 hover:bg-red-50 rounded">
+                        <button onClick={() => setEditingUserId(null)} className="p-1.5 text-red-600 hover:bg-red-50 rounded">
                           <XCircle size={18} />
                         </button>
                       </div>
                     ) : (
-                      <div className="flex justify-end gap-1">
+                      <div className="flex justify-end gap-2">
                         <button 
                           onClick={() => { setEditingUserId(u.id); setEditRole(u.role); setEditMentorId(u.mentor_id || ''); }} 
-                          className="p-1 text-gray-400 hover:text-primary-600 transition-colors"
+                          className="p-1.5 text-gray-400 hover:text-primary-600 transition-colors"
                           title="Edit user"
                         >
                           <Edit2 size={18} />
                         </button>
                         <button
                           onClick={() => setConfirmDeleteUser(u)}
-                          className="p-1 text-gray-400 hover:text-red-600 transition-colors"
+                          className="p-1.5 text-gray-400 hover:text-red-600 transition-colors"
                           title="Delete user"
                         >
                           <Trash2 size={18} />
@@ -358,9 +418,11 @@ const AdminDashboard = () => {
                   </td>
                 </tr>
               ))}
-              {users.length === 0 && (
+              {filteredUsers.length === 0 && (
                 <tr>
-                  <td colSpan="8" className="py-8 text-center text-gray-500">No users found in the system.</td>
+                  <td colSpan="5" className="py-8 text-center text-gray-500">
+                    {users.length === 0 ? 'No users found in the system.' : 'No users match your search.'}
+                  </td>
                 </tr>
               )}
             </tbody>

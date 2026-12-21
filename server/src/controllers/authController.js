@@ -139,20 +139,21 @@ exports.createManagedAccount = async (req, res) => {
 exports.getManagedAccounts = async (req, res) => {
   try {
     const { role, userId, department } = req.user;
-    let query = 'SELECT id, name, email, role, department, hostel_block, mentor_id, date_of_birth, phone_number, parent_mobile_1, parent_mobile_2, created_at FROM User';
+    let query =
+      'SELECT u.id, u.name, u.email, u.role, u.department, u.hostel_block, u.mentor_id, m.name AS mentor_name, u.date_of_birth, u.phone_number, u.parent_mobile_1, u.parent_mobile_2, u.created_at FROM User u LEFT JOIN User m ON u.mentor_id = m.id';
     let params = [];
 
     if (role === 'ADMIN') {
-      query += " WHERE role IN ('HOD', 'WARDEN', 'SECURITY') ORDER BY created_at DESC";
+      query += " WHERE u.role IN ('HOD', 'WARDEN', 'SECURITY') ORDER BY u.created_at DESC";
     } else if (role === 'HOD') {
       if (department) {
-        query += " WHERE role = 'MENTOR' AND department = ? ORDER BY created_at DESC";
+        query += " WHERE u.role IN ('MENTOR', 'STUDENT') AND u.department = ? ORDER BY u.created_at DESC";
         params = [department];
       } else {
-        query += " WHERE role = 'MENTOR' ORDER BY created_at DESC";
+        query += " WHERE u.role IN ('MENTOR', 'STUDENT') ORDER BY u.created_at DESC";
       }
     } else if (role === 'MENTOR') {
-      query += " WHERE role = 'STUDENT' AND mentor_id = ? ORDER BY created_at DESC";
+      query += " WHERE u.role = 'STUDENT' AND u.mentor_id = ? ORDER BY u.created_at DESC";
       params = [userId];
     } else {
       return res.status(403).json({ message: 'Not authorized to manage accounts' });
