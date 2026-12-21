@@ -2,6 +2,11 @@
 const { Buffer } = require('buffer');
 const { protect, authorize } = require('../src/middleware/authMiddleware');
 const authController = require('../src/controllers/authController');
+const adminController = require('../src/controllers/adminController');
+const authValidation = require('../src/validations/auth.validation');
+const adminValidation = require('../src/validations/admin.validation');
+const { getJwtSecret } = require('../src/config/secrets');
+const { createRateLimiter } = require('../src/middleware/rateLimit');
 const db = require('../src/utils/db');
 const notificationService = require('../src/utils/notificationService');
 const gatePassValidation = require('../src/validations/gatePass.validation');
@@ -353,6 +358,63 @@ describe('Smart Warden — RBAC, Security, QR & Export Verification', () => {
         'notification',
         expect.objectContaining({ title: 'Pass Approved', message: 'Your gate pass is approved' })
       );
+    });
+  });
+
+  describe('High-Severity Security Hardening Checks', () => {
+    test('getJwtSecret fails fast in production when JWT_SECRET is missing', () => {
+      const origEnv = process.env.NODE_ENV;
+      const origSecret = process.env.JWT_SECRET;
+      try {
+        process.env.NODE_ENV = 'production';
+        delete process.env.JWT_SECRET;
+        expect(() => getJwtSecret()).toThrow(/JWT_SECRET/);
+
+        process.env.JWT_SECRET = 'prod-strong-secret';
+        expect(getJwtSecret()).toBe('prod-strong-secret');
+      } finally {
+        process.env.NODE_ENV = origEnv;
+        if (origSecret !== undefined) process.env.JWT_SECRET = origSecret;
+        else delete process.env.JWT_SECRET;
+      }
+    });
+
+    test('rate limiter enforces max requests and returns 429 with Retry-After', () => {
+      const limiter = createRateLimiter({ windowMs: 60000, max: 2, message: 'Too many requests' });
+      const next = jest.fn();
+
+      limiter({ ip: '10.0.0.1' }, makeRes(), next);
+      limiter({ ip: '10.0.0.1' }, makeRes(), next);
+      expect(next).toHaveBeenCalledTimes(2);
+
+      const res3 = makeRes();
+      limiter({ ip: '10.0.0.1' }, res3, next);
+      expect(res3.status).toHaveBeenCalledWith(429);
+      expect(res3.setHeader).toHaveBeenCalledWith('Retry-After', expect.any(String));
+    });
+
+    test('validates resetPassword, admin updateUser schemas, and blocks Admin self-demotion', async () => {
+      expect(
+        authValidation.resetPassword.safeParse({
+          params: { token: 'short' },
+          body: { newPassword: '123' },
+        }).success
+      ).toBe(false);
+
+      expect(
+        adminValidation.updateUser.safeParse({
+          body: { role: 'SUPER_HACKER' },
+        }).success
+      ).toBe(false);
+
+      const req = {
+        params: { id: 'admin-1' },
+        user: { userId: 'admin-1', role: 'ADMIN' },
+        body: { role: 'STUDENT' },
+      };
+      const res = makeRes();
+      await adminController.updateUser(req, res);
+      expect(res.status).toHaveBeenCalledWith(403);
     });
   });
 });

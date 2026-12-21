@@ -9,8 +9,9 @@ const {
   notifyBlockRole,
 } = require('../utils/notificationService');
 const { getIsoWeekKey, buildCsvBuffer, buildXlsxBuffer } = require('../utils/exportBuilder');
+const { getJwtSecret } = require('../config/secrets');
 
-const QR_SECRET = process.env.JWT_SECRET || 'smart-warden-qr-secret';
+const QR_SECRET = getJwtSecret();
 
 const formatMySqlDate = (value = new Date()) =>
   new Date(value).toISOString().slice(0, 19).replace('T', ' ');

@@ -6,6 +6,14 @@ const { logAction } = require('../utils/auditLogger');
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
+const escapeHtml = (str) =>
+  String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
 exports.requestPasswordReset = async (req, res) => {
   try {
     const { email } = req.body;
@@ -41,7 +49,7 @@ exports.requestPasswordReset = async (req, res) => {
         subject: 'Smart Warden - Password Reset Request',
         html: `
           <h1>Password Reset</h1>
-          <p>Hi ${user.name},</p>
+          <p>Hi ${escapeHtml(user.name)},</p>
           <p>You requested a password reset. Click the link below to reset your password. This link is valid for 30 minutes.</p>
           <a href="${resetUrl}">Reset Password</a>
           <p>If you didn't request this, you can ignore this email.</p>
@@ -92,7 +100,10 @@ exports.resetPassword = async (req, res) => {
     const hashedPassword = await bcrypt.hash(newPassword, 10);
     const updatedDate = new Date().toISOString().slice(0, 19).replace('T', ' ');
 
-    await db.execute('UPDATE User SET password = ?, updated_at = ? WHERE id = ?', [hashedPassword, updatedDate, userId]);
+    await db.execute(
+      'UPDATE User SET password = ?, must_change_password = false, updated_at = ? WHERE id = ?',
+      [hashedPassword, updatedDate, userId]
+    );
     
     // Delete all tokens for this user
     await db.execute('DELETE FROM PasswordResetToken WHERE user_id = ?', [userId]);

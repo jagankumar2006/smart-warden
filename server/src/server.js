@@ -4,9 +4,10 @@ const app = require('./app');
 const { Server } = require('socket.io');
 const jwt = require('jsonwebtoken');
 const db = require('./utils/db');
+const { getJwtSecret } = require('./config/secrets');
 
 const PORT = process.env.PORT || 5000;
-const JWT_SECRET = process.env.JWT_SECRET || 'your_super_secret_jwt_key_for_smart_warden';
+const JWT_SECRET = getJwtSecret();
 
 const server = http.createServer(app);
 

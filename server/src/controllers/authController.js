@@ -4,8 +4,9 @@ const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const { logAction } = require('../utils/auditLogger');
 const { parseTabularFile, normalizeDateOfBirth } = require('../utils/importParser');
+const { getJwtSecret } = require('../config/secrets');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'your_super_secret_jwt_key_for_smart_warden';
+const JWT_SECRET = getJwtSecret();
 
 const ALLOWED_CREATION_MAP = {
   ADMIN: ['HOD', 'WARDEN', 'SECURITY'],

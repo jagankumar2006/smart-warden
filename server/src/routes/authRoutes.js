@@ -6,6 +6,13 @@ const { protect, authorize } = require('../middleware/authMiddleware');
 const upload = require('../middleware/uploadMiddleware');
 const validate = require('../middleware/validate');
 const authValidation = require('../validations/auth.validation');
+const { createRateLimiter } = require('../middleware/rateLimit');
+
+const loginLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  message: 'Too many login attempts. Please try again after 15 minutes.',
+});
 
 const memoryUpload = multer({
   storage: multer.memoryStorage(),
@@ -68,7 +75,7 @@ router.post('/register', validate(authValidation.register), authController.regis
  *       200:
  *         description: Login successful
  */
-router.post('/login', validate(authValidation.login), authController.login);
+router.post('/login', loginLimiter, validate(authValidation.login), authController.login);
 
 router.post('/accounts', protect, authorize('ADMIN', 'HOD', 'MENTOR'), validate(authValidation.createAccount), authController.createManagedAccount);
 router.post('/accounts/import', protect, authorize('ADMIN', 'HOD', 'MENTOR'), memoryUpload.single('file'), authController.bulkImportAccounts);

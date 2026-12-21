@@ -24,9 +24,11 @@ app.get('/api/health', (req, res) => {
   res.status(200).json({ status: 'ok', message: 'Smart Warden API is running' });
 });
 
-// Swagger Documentation
-const { swaggerUi, specs } = require('./swagger');
-app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(specs));
+// Swagger Documentation (disabled in production)
+if (process.env.NODE_ENV !== 'production') {
+  const { swaggerUi, specs } = require('./swagger');
+  app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(specs));
+}
 
 // We will add routes here later
 const authRoutes = require('./routes/authRoutes');

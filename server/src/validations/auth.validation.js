@@ -51,11 +51,28 @@ const deviceToken = z.object({
   }),
 });
 
+const forgotPassword = z.object({
+  body: z.object({
+    email: z.string().email('Invalid email format'),
+  }),
+});
+
+const resetPassword = z.object({
+  params: z.object({
+    token: z.string().min(10, 'Invalid reset token'),
+  }),
+  body: z.object({
+    newPassword: z.string().min(6, 'Password must be at least 6 characters'),
+  }),
+});
+
 module.exports = {
   register,
   createAccount,
   deviceToken,
   login,
+  forgotPassword,
+  resetPassword,
   updateProfile,
   updatePassword,
 };

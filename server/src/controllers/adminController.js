@@ -24,9 +24,20 @@ const updateUser = async (req, res) => {
     const { id } = req.params;
     const { role, department, block, mentor_id } = req.body;
 
+    if (id === req.user.userId && role && role !== 'ADMIN') {
+      return res.status(403).json({ message: 'Admins cannot demote their own role' });
+    }
+
     const [existing] = await db.execute('SELECT id FROM User WHERE id = ?', [id]);
     if (existing.length === 0) {
       return res.status(404).json({ message: 'User not found' });
+    }
+
+    if (mentor_id) {
+      const [mentorRows] = await db.execute('SELECT id, role FROM User WHERE id = ?', [mentor_id]);
+      if (mentorRows.length === 0 || mentorRows[0].role !== 'MENTOR') {
+        return res.status(400).json({ message: 'Assigned mentor_id must belong to a valid MENTOR user' });
+      }
     }
 
     const updates = [];
@@ -131,6 +142,13 @@ const createDepartment = async (req, res) => {
     const id = crypto.randomUUID();
     const date = new Date().toISOString().slice(0, 19).replace('T', ' ');
     await db.execute('INSERT INTO Department (id, name, created_at) VALUES (?, ?, ?)', [id, name, date]);
+    await logAction({
+      actionType: 'DEPARTMENT_CREATED',
+      description: `Created department ${name}`,
+      userId: req.user.userId,
+      userRole: 'ADMIN',
+      ipAddress: req.ip,
+    });
     res.status(201).json({ message: 'Department created successfully' });
   } catch (error) {
     res.status(500).json({ message: 'Server error creating department' });
@@ -140,6 +158,13 @@ const createDepartment = async (req, res) => {
 const deleteDepartment = async (req, res) => {
   try {
     await db.execute('DELETE FROM Department WHERE id = ?', [req.params.id]);
+    await logAction({
+      actionType: 'DEPARTMENT_DELETED',
+      description: `Deleted department ${req.params.id}`,
+      userId: req.user.userId,
+      userRole: 'ADMIN',
+      ipAddress: req.ip,
+    });
     res.json({ message: 'Department deleted successfully' });
   } catch (error) {
     res.status(500).json({ message: 'Server error deleting department' });
@@ -162,6 +187,13 @@ const createHostelBlock = async (req, res) => {
     const id = crypto.randomUUID();
     const date = new Date().toISOString().slice(0, 19).replace('T', ' ');
     await db.execute('INSERT INTO HostelBlock (id, name, created_at) VALUES (?, ?, ?)', [id, name, date]);
+    await logAction({
+      actionType: 'HOSTEL_BLOCK_CREATED',
+      description: `Created hostel block ${name}`,
+      userId: req.user.userId,
+      userRole: 'ADMIN',
+      ipAddress: req.ip,
+    });
     res.status(201).json({ message: 'Hostel block created successfully' });
   } catch (error) {
     res.status(500).json({ message: 'Server error creating hostel block' });
@@ -171,6 +203,13 @@ const createHostelBlock = async (req, res) => {
 const deleteHostelBlock = async (req, res) => {
   try {
     await db.execute('DELETE FROM HostelBlock WHERE id = ?', [req.params.id]);
+    await logAction({
+      actionType: 'HOSTEL_BLOCK_DELETED',
+      description: `Deleted hostel block ${req.params.id}`,
+      userId: req.user.userId,
+      userRole: 'ADMIN',
+      ipAddress: req.ip,
+    });
     res.json({ message: 'Hostel block deleted successfully' });
   } catch (error) {
     res.status(500).json({ message: 'Server error deleting hostel block' });
