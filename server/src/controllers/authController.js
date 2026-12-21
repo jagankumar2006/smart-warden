@@ -139,7 +139,7 @@ exports.createManagedAccount = async (req, res) => {
 exports.getManagedAccounts = async (req, res) => {
   try {
     const { role, userId, department } = req.user;
-    let query = 'SELECT id, name, email, role, department, hostel_block, mentor_id, created_at FROM User';
+    let query = 'SELECT id, name, email, role, department, hostel_block, mentor_id, date_of_birth, phone_number, parent_mobile_1, parent_mobile_2, created_at FROM User';
     let params = [];
 
     if (role === 'ADMIN') {

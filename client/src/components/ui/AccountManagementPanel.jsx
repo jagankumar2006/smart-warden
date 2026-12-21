@@ -510,6 +510,8 @@ const AccountManagementPanel = () => {
                   <th className="py-2 pr-3">Name</th>
                   <th className="py-2 pr-3">Email</th>
                   <th className="py-2 pr-3">Role</th>
+                  <th className="py-2 pr-3">DOB</th>
+                  <th className="py-2 pr-3">Contact</th>
                   <th className="py-2 pr-3">Dept / Block</th>
                 </tr>
               </thead>
@@ -522,6 +524,17 @@ const AccountManagementPanel = () => {
                       <span className="px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 font-semibold">
                         {acc.role}
                       </span>
+                    </td>
+                    <td className="py-2.5 pr-3 text-zinc-500 whitespace-nowrap">
+                      {acc.date_of_birth ? new Date(acc.date_of_birth).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
+                    </td>
+                    <td className="py-2.5 pr-3 text-zinc-500">
+                      <div>{acc.phone_number || '—'}</div>
+                      {acc.parent_mobile_1 && (
+                        <div className="text-[11px] text-zinc-400">
+                          Parent: {acc.parent_mobile_1}{acc.parent_mobile_2 ? ` / ${acc.parent_mobile_2}` : ''}
+                        </div>
+                      )}
                     </td>
                     <td className="py-2.5 pr-3 text-zinc-500">
                       {[acc.department, acc.hostel_block].filter(Boolean).join(' • ') || '—'}

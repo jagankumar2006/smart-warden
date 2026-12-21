@@ -435,4 +435,53 @@ describe('Smart Warden — RBAC, Security, QR & Export Verification', () => {
       expect(shortRes.status).toHaveBeenCalledWith(400);
     });
   });
+
+  describe('Admin User Deletion', () => {
+    test('blocks admin from deleting their own account (403)', async () => {
+      const res = makeRes();
+      await adminController.deleteUser(
+        { params: { id: 'admin-1' }, user: { userId: 'admin-1', role: 'ADMIN' }, ip: '127.0.0.1' },
+        res
+      );
+      expect(res.status).toHaveBeenCalledWith(403);
+    });
+
+    test('returns 404 when target user does not exist', async () => {
+      const dbSpy = jest.spyOn(db, 'execute').mockResolvedValueOnce([[]]);
+      const res = makeRes();
+      await adminController.deleteUser(
+        { params: { id: 'missing-user' }, user: { userId: 'admin-1', role: 'ADMIN' }, ip: '127.0.0.1' },
+        res
+      );
+      dbSpy.mockRestore();
+      expect(res.status).toHaveBeenCalledWith(404);
+    });
+
+    test('cleans up dependent records, deletes user, and logs USER_DELETED', async () => {
+      const executedSql = [];
+      const dbSpy = jest.spyOn(db, 'execute').mockImplementation(async (sql) => {
+        executedSql.push(sql);
+        if (sql.includes('SELECT id, name, email, role FROM User')) {
+          return [[{ id: 'stu-99', name: 'Test Student', email: 'stu99@kit.edu', role: 'STUDENT' }]];
+        }
+        return [{ affectedRows: 1 }];
+      });
+
+      const res = makeRes();
+      await adminController.deleteUser(
+        { params: { id: 'stu-99' }, user: { userId: 'admin-1', role: 'ADMIN' }, ip: '127.0.0.1' },
+        res
+      );
+      dbSpy.mockRestore();
+
+      expect(res.json).toHaveBeenCalledWith({ message: 'User deleted successfully' });
+      expect(executedSql.some((s) => s.includes('UPDATE User SET mentor_id = NULL'))).toBe(true);
+      expect(executedSql.some((s) => s.includes('DELETE FROM Notification'))).toBe(true);
+      expect(executedSql.some((s) => s.includes('DELETE FROM GatePass'))).toBe(true);
+      expect(executedSql.some((s) => s.includes('DELETE FROM PasswordResetToken'))).toBe(true);
+      expect(executedSql.some((s) => s.includes('DELETE FROM DeviceToken'))).toBe(true);
+      expect(executedSql.some((s) => s.includes('DELETE FROM User WHERE id = ?'))).toBe(true);
+      expect(executedSql.some((s) => s.includes('INSERT INTO AuditLog'))).toBe(true);
+    });
+  });
 });

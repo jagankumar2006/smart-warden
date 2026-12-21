@@ -10,6 +10,7 @@ router.use(authorize('ADMIN'));
 
 router.get('/users', adminController.getUsers);
 router.patch('/users/:id', validate(adminValidation.updateUser), adminController.updateUser);
+router.delete('/users/:id', adminController.deleteUser);
 router.get('/stats', adminController.getStats);
 router.get('/audit-logs', adminController.getAuditLogs);
 router.get('/analytics', adminController.getAdvancedAnalytics);

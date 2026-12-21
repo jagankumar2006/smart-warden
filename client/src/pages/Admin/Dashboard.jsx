@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import { Users, FileText, Settings, ShieldAlert, Edit2, CheckCircle, XCircle, BarChart2, Activity, MapPin } from 'lucide-react';
+import { Users, FileText, Settings, ShieldAlert, Edit2, Trash2, CheckCircle, XCircle, BarChart2, Activity, MapPin } from 'lucide-react';
 import useAuthStore from '../../store/useAuthStore';
 import useToastStore from '../../store/useToastStore';
 import AuditLogsTab from './AuditLogsTab';
@@ -18,6 +18,8 @@ const AdminDashboard = () => {
   const [editingUserId, setEditingUserId] = useState(null);
   const [editRole, setEditRole] = useState('');
   const [editMentorId, setEditMentorId] = useState('');
+  const [confirmDeleteUser, setConfirmDeleteUser] = useState(null);
+  const [deletingUserId, setDeletingUserId] = useState(null);
   const [activeTab, setActiveTab] = useState('overview');
 
   const fetchData = useCallback(async () => {
@@ -52,6 +54,7 @@ const AdminDashboard = () => {
   }, [fetchData]);
 
   const handleUpdateRole = async (userId) => {
+    if (userId === user.id) return;
     try {
       const res = await fetch(`${import.meta.env.VITE_API_URL}/api/admin/users/${userId}`, {
         method: 'PATCH',
@@ -73,6 +76,33 @@ const AdminDashboard = () => {
     } catch (error) {
       console.error(error);
       addToast('Network error', 'error');
+    }
+  };
+
+  const handleDeleteUser = async () => {
+    if (!confirmDeleteUser || confirmDeleteUser.id === user.id) return;
+    setDeletingUserId(confirmDeleteUser.id);
+    try {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/admin/users/${confirmDeleteUser.id}`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      });
+
+      if (res.ok) {
+        addToast('User deleted successfully', 'success');
+        setConfirmDeleteUser(null);
+        fetchData();
+      } else {
+        const errorData = await res.json().catch(() => null);
+        addToast(errorData?.message || 'Failed to delete user', 'error');
+      }
+    } catch (error) {
+      console.error(error);
+      addToast('Network error', 'error');
+    } finally {
+      setDeletingUserId(null);
     }
   };
 
@@ -219,6 +249,8 @@ const AdminDashboard = () => {
                 <th className="pb-3 font-medium">Name</th>
                 <th className="pb-3 font-medium">Email</th>
                 <th className="pb-3 font-medium">Role</th>
+                <th className="pb-3 font-medium">DOB</th>
+                <th className="pb-3 font-medium">Contact</th>
                 <th className="pb-3 font-medium">Department/Block</th>
                 <th className="pb-3 font-medium">Assigned Mentor</th>
                 <th className="pb-3 font-medium text-right">Actions</th>
@@ -257,6 +289,17 @@ const AdminDashboard = () => {
                       </span>
                     )}
                   </td>
+                  <td className="py-4 text-gray-600 dark:text-gray-400 text-sm whitespace-nowrap">
+                    {u.date_of_birth ? new Date(u.date_of_birth).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
+                  </td>
+                  <td className="py-4 text-gray-600 dark:text-gray-400 text-sm">
+                    <div>{u.phone_number || '—'}</div>
+                    {u.parent_mobile_1 && (
+                      <div className="text-xs text-gray-400 dark:text-gray-500">
+                        Parent: {u.parent_mobile_1}{u.parent_mobile_2 ? ` / ${u.parent_mobile_2}` : ''}
+                      </div>
+                    )}
+                  </td>
                   <td className="py-4 text-gray-600 dark:text-gray-400 text-sm">
                     {u.department ? u.department : u.block ? `Block ${u.block}` : '-'}
                   </td>
@@ -283,7 +326,9 @@ const AdminDashboard = () => {
                     )}
                   </td>
                   <td className="py-4 text-right">
-                    {editingUserId === u.id ? (
+                    {u.id === user.id ? (
+                      <span className="text-xs font-medium text-gray-400 dark:text-gray-500">Current account</span>
+                    ) : editingUserId === u.id ? (
                       <div className="flex justify-end gap-2">
                         <button onClick={() => handleUpdateRole(u.id)} className="p-1 text-green-600 hover:bg-green-50 rounded">
                           <CheckCircle size={18} />
@@ -293,20 +338,29 @@ const AdminDashboard = () => {
                         </button>
                       </div>
                     ) : (
-                      <button 
-                        onClick={() => { setEditingUserId(u.id); setEditRole(u.role); setEditMentorId(u.mentor_id || ''); }} 
-                        className="p-1 text-gray-400 hover:text-primary-600 transition-colors"
-                        disabled={u.id === user.id} // Don't let admin demote themselves easily here
-                      >
-                        <Edit2 size={18} />
-                      </button>
+                      <div className="flex justify-end gap-1">
+                        <button 
+                          onClick={() => { setEditingUserId(u.id); setEditRole(u.role); setEditMentorId(u.mentor_id || ''); }} 
+                          className="p-1 text-gray-400 hover:text-primary-600 transition-colors"
+                          title="Edit user"
+                        >
+                          <Edit2 size={18} />
+                        </button>
+                        <button
+                          onClick={() => setConfirmDeleteUser(u)}
+                          className="p-1 text-gray-400 hover:text-red-600 transition-colors"
+                          title="Delete user"
+                        >
+                          <Trash2 size={18} />
+                        </button>
+                      </div>
                     )}
                   </td>
                 </tr>
               ))}
               {users.length === 0 && (
                 <tr>
-                  <td colSpan="5" className="py-8 text-center text-gray-500">No users found in the system.</td>
+                  <td colSpan="8" className="py-8 text-center text-gray-500">No users found in the system.</td>
                 </tr>
               )}
             </tbody>
@@ -316,6 +370,39 @@ const AdminDashboard = () => {
 
       <AccountManagementPanel />
         </>
+      )}
+
+      {confirmDeleteUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-xl bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 p-6 shadow-xl space-y-4">
+            <h3 className="text-lg font-semibold text-zinc-900 dark:text-white">
+              Delete User Account
+            </h3>
+            <p className="text-sm text-gray-600 dark:text-gray-300">
+              Are you sure you want to permanently delete{' '}
+              <span className="font-semibold text-zinc-900 dark:text-white">{confirmDeleteUser.name}</span>{' '}
+              ({confirmDeleteUser.email}, {confirmDeleteUser.role})? This will also remove their gate passes and notifications and cannot be undone.
+            </p>
+            <div className="flex justify-end gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteUser(null)}
+                disabled={deletingUserId === confirmDeleteUser.id}
+                className="px-4 py-2 text-sm font-medium rounded-lg border border-gray-300 dark:border-zinc-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-zinc-800 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteUser}
+                disabled={deletingUserId === confirmDeleteUser.id}
+                className="px-4 py-2 text-sm font-medium rounded-lg bg-red-600 text-white hover:bg-red-700 disabled:opacity-50 transition-colors"
+              >
+                {deletingUserId === confirmDeleteUser.id ? 'Deleting...' : 'Delete User'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

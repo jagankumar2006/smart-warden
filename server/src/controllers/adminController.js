@@ -7,7 +7,7 @@ const crypto = require('crypto');
 const getUsers = async (req, res) => {
   try {
     const [users] = await db.execute(
-      'SELECT id, name, email, role, department, hostel_block as block, mentor_id FROM User ORDER BY created_at DESC'
+      'SELECT id, name, email, role, department, hostel_block as block, mentor_id, date_of_birth, phone_number, parent_mobile_1, parent_mobile_2 FROM User ORDER BY created_at DESC'
     );
     res.json({ users });
   } catch (error) {
@@ -24,8 +24,8 @@ const updateUser = async (req, res) => {
     const { id } = req.params;
     const { role, department, block, mentor_id } = req.body;
 
-    if (id === req.user.userId && role && role !== 'ADMIN') {
-      return res.status(403).json({ message: 'Admins cannot demote their own role' });
+    if (id === req.user.userId) {
+      return res.status(403).json({ message: 'Admins cannot modify their own account' });
     }
 
     const [existing] = await db.execute('SELECT id FROM User WHERE id = ?', [id]);
@@ -81,6 +81,49 @@ const updateUser = async (req, res) => {
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: 'Server error updating user' });
+  }
+};
+
+// @desc    Delete user (Admin only)
+// @route   DELETE /api/admin/users/:id
+// @access  Private/Admin
+const deleteUser = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (id === req.user.userId) {
+      return res.status(403).json({ message: 'You cannot delete your own account' });
+    }
+
+    const [users] = await db.execute(
+      'SELECT id, name, email, role FROM User WHERE id = ?',
+      [id]
+    );
+    if (users.length === 0) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    const targetUser = users[0];
+
+    await db.execute('UPDATE User SET mentor_id = NULL WHERE mentor_id = ?', [id]);
+    await db.execute('DELETE FROM Notification WHERE user_id = ?', [id]);
+    await db.execute('DELETE FROM GatePass WHERE student_id = ?', [id]);
+    await db.execute('DELETE FROM PasswordResetToken WHERE user_id = ?', [id]);
+    await db.execute('DELETE FROM DeviceToken WHERE user_id = ?', [id]);
+    await db.execute('DELETE FROM User WHERE id = ?', [id]);
+
+    await logAction({
+      actionType: 'USER_DELETED',
+      description: `Admin deleted user ${targetUser.name} (${targetUser.email}, ${targetUser.role})`,
+      userId: req.user.userId,
+      userRole: 'ADMIN',
+      ipAddress: req.ip
+    });
+
+    res.json({ message: 'User deleted successfully' });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: 'Server error deleting user' });
   }
 };
 
@@ -219,6 +262,7 @@ const deleteHostelBlock = async (req, res) => {
 module.exports = {
   getUsers,
   updateUser,
+  deleteUser,
   getStats,
   getAuditLogs,
   getAdvancedAnalytics,
