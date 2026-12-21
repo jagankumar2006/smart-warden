@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { KeyRound, ShieldAlert, LogOut } from 'lucide-react';
 import useAuthStore from '../../store/useAuthStore';
@@ -6,15 +6,23 @@ import useToastStore from '../../store/useToastStore';
 import CollegeBranding from '../../components/ui/CollegeBranding';
 
 const ForcePasswordChange = () => {
-  const { user, token, setUser, logout } = useAuthStore();
+  const { user, token, isAuthenticated, authStatus, setUser, logout } = useAuthStore();
   const { addToast } = useToastStore();
   const navigate = useNavigate();
 
-  const [currentPassword, setCurrentPassword] = useState('password123');
+  const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!isAuthenticated || authStatus === 'unauthenticated') {
+      navigate('/login', { replace: true });
+    } else if (user && !user.must_change_password) {
+      navigate('/', { replace: true });
+    }
+  }, [isAuthenticated, authStatus, user, navigate]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();

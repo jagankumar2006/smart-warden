@@ -37,7 +37,11 @@ const Login = () => {
 
       if (res.ok) {
         login(resData.user, resData.token);
-        navigate('/');
+        if (resData.user?.must_change_password) {
+          navigate('/force-password-change', { replace: true });
+        } else {
+          navigate('/');
+        }
       } else {
         setError(resData.message || 'Login failed');
       }

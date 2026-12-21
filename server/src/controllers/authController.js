@@ -104,7 +104,7 @@ exports.createManagedAccount = async (req, res) => {
         dobNormalized,
         parent_mobile_1 || null,
         parent_mobile_2 || null,
-        password === 'password123',
+        true,
         date,
         date,
       ]
