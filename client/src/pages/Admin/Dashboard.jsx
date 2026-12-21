@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { Users, FileText, Settings, ShieldAlert, Edit2, CheckCircle, XCircle, BarChart2, Activity, MapPin } from 'lucide-react';
 import useAuthStore from '../../store/useAuthStore';
@@ -20,7 +20,7 @@ const AdminDashboard = () => {
   const [editMentorId, setEditMentorId] = useState('');
   const [activeTab, setActiveTab] = useState('overview');
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
       const [usersRes, statsRes] = await Promise.all([
         fetch(`${import.meta.env.VITE_API_URL}/api/admin/users`, {
@@ -45,11 +45,11 @@ const AdminDashboard = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [token, addToast]);
 
   useEffect(() => {
     fetchData();
-  }, [token]);
+  }, [fetchData]);
 
   const handleUpdateRole = async (userId) => {
     try {

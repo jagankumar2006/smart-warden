@@ -42,7 +42,7 @@ const ResetPassword = () => {
         const errorData = await res.json().catch(() => null);
         addToast(errorData?.message || 'Failed to reset password. Link might be expired.', 'error');
       }
-    } catch (error) {
+    } catch {
       addToast('Network error while resetting password', 'error');
     }
   };

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import useAuthStore from '../../store/useAuthStore';
 import useToastStore from '../../store/useToastStore';
 
@@ -20,14 +20,14 @@ const AuditLogsTab = () => {
         } else {
           addToast('Failed to fetch audit logs', 'error');
         }
-      } catch (error) {
+      } catch {
         addToast('Network error', 'error');
       } finally {
         setLoading(false);
       }
     };
     fetchLogs();
-  }, [token]);
+  }, [token, addToast]);
 
   if (loading) return <div className="text-center py-8">Loading logs...</div>;
 

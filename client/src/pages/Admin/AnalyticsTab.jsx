@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import useAuthStore from '../../store/useAuthStore';
 import useToastStore from '../../store/useToastStore';
@@ -27,14 +27,14 @@ const AnalyticsTab = () => {
         } else {
           addToast('Failed to fetch analytics', 'error');
         }
-      } catch (error) {
+      } catch {
         addToast('Network error', 'error');
       } finally {
         setLoading(false);
       }
     };
     fetchAnalytics();
-  }, [token]);
+  }, [token, addToast]);
 
   if (loading) return <div className="text-center py-8">Loading analytics...</div>;
 

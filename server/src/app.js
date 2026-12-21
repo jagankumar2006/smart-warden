@@ -43,6 +43,7 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/recovery', passwordRecoveryRoutes);
 
 // Error handling middleware
+// eslint-disable-next-line no-unused-vars
 app.use((err, req, res, _next) => {
   console.error(err.stack);
   res.status(500).json({

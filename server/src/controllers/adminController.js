@@ -97,7 +97,7 @@ const getStats = async (req, res) => {
     const passes = passStats.reduce((acc, curr) => ({ ...acc, [curr.status]: curr.count }), {});
 
     res.json({ stats: { users, passes } });
-  } catch (error) {
+  } catch {
     res.status(500).json({ message: 'Server error fetching stats' });
   }
 };
@@ -106,7 +106,7 @@ const getAuditLogs = async (req, res) => {
   try {
     const [logs] = await db.execute('SELECT * FROM AuditLog ORDER BY timestamp DESC LIMIT 500');
     res.json({ logs });
-  } catch (error) {
+  } catch {
     res.status(500).json({ message: 'Server error fetching audit logs' });
   }
 };
@@ -121,7 +121,7 @@ const getAdvancedAnalytics = async (req, res) => {
       ORDER BY date DESC LIMIT 30
     `);
     res.json({ dailyRequests });
-  } catch (error) {
+  } catch {
     res.status(500).json({ message: 'Server error fetching analytics' });
   }
 };
@@ -131,7 +131,7 @@ const getDepartments = async (req, res) => {
   try {
     const [departments] = await db.execute('SELECT * FROM Department ORDER BY created_at DESC');
     res.json({ departments });
-  } catch (error) {
+  } catch {
     res.status(500).json({ message: 'Server error fetching departments' });
   }
 };
@@ -150,7 +150,7 @@ const createDepartment = async (req, res) => {
       ipAddress: req.ip,
     });
     res.status(201).json({ message: 'Department created successfully' });
-  } catch (error) {
+  } catch {
     res.status(500).json({ message: 'Server error creating department' });
   }
 };
@@ -166,7 +166,7 @@ const deleteDepartment = async (req, res) => {
       ipAddress: req.ip,
     });
     res.json({ message: 'Department deleted successfully' });
-  } catch (error) {
+  } catch {
     res.status(500).json({ message: 'Server error deleting department' });
   }
 };
@@ -176,7 +176,7 @@ const getHostelBlocks = async (req, res) => {
   try {
     const [blocks] = await db.execute('SELECT * FROM HostelBlock ORDER BY created_at DESC');
     res.json({ blocks });
-  } catch (error) {
+  } catch {
     res.status(500).json({ message: 'Server error fetching hostel blocks' });
   }
 };
@@ -195,7 +195,7 @@ const createHostelBlock = async (req, res) => {
       ipAddress: req.ip,
     });
     res.status(201).json({ message: 'Hostel block created successfully' });
-  } catch (error) {
+  } catch {
     res.status(500).json({ message: 'Server error creating hostel block' });
   }
 };
@@ -211,7 +211,7 @@ const deleteHostelBlock = async (req, res) => {
       ipAddress: req.ip,
     });
     res.json({ message: 'Hostel block deleted successfully' });
-  } catch (error) {
+  } catch {
     res.status(500).json({ message: 'Server error deleting hostel block' });
   }
 };

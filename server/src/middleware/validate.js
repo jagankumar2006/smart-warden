@@ -1,5 +1,3 @@
-const { z } = require('zod');
-
 const validate = (schema) => (req, res, next) => {
   try {
     schema.parse({
@@ -11,7 +9,7 @@ const validate = (schema) => (req, res, next) => {
   } catch (error) {
     return res.status(400).json({
       message: 'Validation error',
-      errors: error.errors
+      errors: error.errors,
     });
   }
 };

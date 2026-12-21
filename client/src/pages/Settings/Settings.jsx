@@ -53,7 +53,7 @@ const Settings = () => {
         const errorData = await res.json().catch(() => null);
         addToast(errorData?.message || 'Failed to update profile', 'error');
       }
-    } catch (error) {
+    } catch {
       addToast('Network error while updating profile', 'error');
     }
   };
@@ -84,7 +84,7 @@ const Settings = () => {
       } else {
         addToast(data.message || 'Failed to update image', 'warning');
       }
-    } catch (error) {
+    } catch {
       addToast('Network error while updating image', 'warning');
     } finally {
       setUploadingImage(false);
@@ -114,7 +114,7 @@ const Settings = () => {
       } else {
         addToast(data.message || 'Failed to update password', 'warning');
       }
-    } catch (error) {
+    } catch {
       addToast('Network error while updating password', 'warning');
     }
   };

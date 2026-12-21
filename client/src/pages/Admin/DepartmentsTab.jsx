@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import useAuthStore from '../../store/useAuthStore';
 import useToastStore from '../../store/useToastStore';
@@ -12,7 +12,7 @@ const DepartmentsTab = () => {
   const [newHostel, setNewHostel] = useState('');
   const [loading, setLoading] = useState(true);
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     try {
       const [deptRes, hostelRes] = await Promise.all([
         fetch(`${import.meta.env.VITE_API_URL}/api/admin/departments`, {
@@ -29,16 +29,16 @@ const DepartmentsTab = () => {
         setDepartments(deptData.departments);
         setHostels(hostelData.blocks);
       }
-    } catch (error) {
+    } catch {
       addToast('Failed to load data', 'error');
     } finally {
       setLoading(false);
     }
-  };
+  }, [token, addToast]);
 
   useEffect(() => {
     fetchData();
-  }, [token]);
+  }, [fetchData]);
 
   const handleCreate = async (type, name, setName) => {
     if (!name.trim()) return;
@@ -60,7 +60,7 @@ const DepartmentsTab = () => {
       } else {
         addToast('Failed to create', 'error');
       }
-    } catch (error) {
+    } catch {
       addToast('Network error', 'error');
     }
   };
@@ -79,7 +79,7 @@ const DepartmentsTab = () => {
       } else {
         addToast('Failed to delete', 'error');
       }
-    } catch (error) {
+    } catch {
       addToast('Network error', 'error');
     }
   };
