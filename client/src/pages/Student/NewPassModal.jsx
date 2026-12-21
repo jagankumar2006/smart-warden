@@ -135,12 +135,28 @@ const NewPassModal = ({ isOpen, onClose, onSuccess }) => {
                     <div className="flex text-sm text-gray-600 dark:text-gray-400">
                       <label htmlFor="file-upload" className="relative cursor-pointer bg-transparent rounded-md font-medium text-primary-600 hover:text-primary-500 focus-within:outline-none">
                         <span>Upload a file</span>
-                        <input id="file-upload" type="file" className="sr-only" onChange={(e) => setDocument(e.target.files[0])} accept=".pdf,.jpg,.jpeg,.png" />
+                        <input
+                          id="file-upload"
+                          type="file"
+                          className="sr-only"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file && file.size > 1 * 1024 * 1024) {
+                              setError('Document must be 1MB or smaller');
+                              e.target.value = '';
+                              setDocument(null);
+                              return;
+                            }
+                            setError('');
+                            setDocument(file || null);
+                          }}
+                          accept=".pdf,.jpg,.jpeg,.png"
+                        />
                       </label>
                       <p className="pl-1">or drag and drop</p>
                     </div>
                     <p className="text-xs text-gray-500 dark:text-gray-500">
-                      {document ? document.name : 'PNG, JPG, PDF up to 5MB'}
+                      {document ? document.name : 'PNG, JPG, PDF up to 1MB'}
                     </p>
                   </div>
                 </div>

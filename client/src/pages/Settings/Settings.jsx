@@ -62,6 +62,12 @@ const Settings = () => {
     const file = e.target.files[0];
     if (!file) return;
 
+    if (file.size > 1 * 1024 * 1024) {
+      addToast('Profile image must be 1MB or smaller', 'warning');
+      e.target.value = '';
+      return;
+    }
+
     const formData = new FormData();
     formData.append('profile_image', file);
 
@@ -158,6 +164,7 @@ const Settings = () => {
               <div>
                 <h4 className="text-xl font-bold dark:text-white">{user.name}</h4>
                 <p className="text-gray-500 dark:text-gray-400 capitalize">{user.role.toLowerCase()}</p>
+                <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">JPG or PNG up to 1MB</p>
               </div>
               
               <input 

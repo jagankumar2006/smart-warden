@@ -432,7 +432,16 @@ const AccountManagementPanel = () => {
           <input
             type="file"
             accept=".csv,.xlsx"
-            onChange={(e) => setImportFile(e.target.files?.[0] || null)}
+            onChange={(e) => {
+              const file = e.target.files?.[0] || null;
+              if (file && file.size > 5 * 1024 * 1024) {
+                addToast('Import file must be 5MB or smaller', 'warning');
+                e.target.value = '';
+                setImportFile(null);
+                return;
+              }
+              setImportFile(file);
+            }}
             className="input-field text-xs py-2 flex-1"
           />
           <button

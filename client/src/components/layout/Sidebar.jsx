@@ -75,12 +75,8 @@ const Sidebar = ({ isMobileOpen, setIsMobileOpen }) => {
               exit={{ opacity: 0, width: 0 }}
               className="flex items-center space-x-2 overflow-hidden whitespace-nowrap"
             >
-              <div className="w-8 h-8 rounded-lg bg-primary-600 flex items-center justify-center overflow-hidden">
-                {user?.profile_image ? (
-                  <img src={(user.profile_image?.startsWith('http') ? user.profile_image : `${import.meta.env.VITE_API_URL}${user.profile_image}`)} alt="Profile" className="w-full h-full object-cover" />
-                ) : (
-                  <Building2 className="w-4 h-4 text-white" />
-                )}
+              <div className="w-8 h-8 shrink-0 rounded-lg bg-primary-600 flex items-center justify-center">
+                <Building2 className="w-4 h-4 text-white" />
               </div>
               <div>
                 <span className="font-bold text-lg dark:text-white block leading-tight">Smart Warden</span>

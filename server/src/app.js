@@ -45,6 +45,13 @@ app.use('/api/recovery', passwordRecoveryRoutes);
 // Error handling middleware
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, _next) => {
+  if (err?.code === 'LIMIT_FILE_SIZE') {
+    const limitLabel = req.originalUrl?.includes('/accounts/import') ? '5MB' : '1MB';
+    return res.status(400).json({ message: `File size exceeds the ${limitLabel} limit` });
+  }
+  if (err?.name === 'MulterError' || err?.message?.includes('allowed')) {
+    return res.status(400).json({ message: err.message });
+  }
   console.error(err.stack);
   res.status(500).json({
     message: 'Something went wrong!',
