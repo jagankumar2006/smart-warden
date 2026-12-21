@@ -21,7 +21,7 @@ const SecurityDashboard = () => {
   useEffect(() => {
     const fetchPasses = async () => {
       try {
-        const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/gatepass`, {
+        const res = await fetch(`${import.meta.env.VITE_API_URL}/api/gatepass`, {
           headers: { Authorization: `Bearer ${token}` }
         });
         if (res.ok) {
@@ -52,7 +52,7 @@ const SecurityDashboard = () => {
 
   const fetchPassesAfterAction = async () => {
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/gatepass`, {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/gatepass`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (res.ok) {
@@ -78,7 +78,7 @@ const SecurityDashboard = () => {
     setScanResult(null);
 
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/gatepass/verify-qr`, {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/gatepass/verify-qr`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,
@@ -116,7 +116,7 @@ const SecurityDashboard = () => {
 
   const handleAction = async (id, actionStatus) => {
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/gatepass/${id}/status`, {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/gatepass/${id}/status`, {
         method: 'PATCH',
         headers: { 
           Authorization: `Bearer ${token}`,
@@ -291,7 +291,7 @@ const SecurityDashboard = () => {
                         <div className="flex items-center space-x-4 mb-4 sm:mb-0">
                           <div className="w-10 h-10 rounded-full bg-primary-100 dark:bg-primary-900/40 flex items-center justify-center text-primary-600 dark:text-primary-400 overflow-hidden">
                             {pass.student.profile_image ? (
-                              <img src={(pass.student.profile_image?.startsWith('http') ? pass.student.profile_image : `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}${pass.student.profile_image}`)} alt="Profile" className="w-full h-full object-cover" />
+                              <img src={(pass.student.profile_image?.startsWith('http') ? pass.student.profile_image : `${import.meta.env.VITE_API_URL}${pass.student.profile_image}`)} alt="Profile" className="w-full h-full object-cover" />
                             ) : (
                               <User size={20} />
                             )}
@@ -322,7 +322,7 @@ const SecurityDashboard = () => {
                         <div className="flex items-center space-x-4 mb-4 sm:mb-0">
                           <div className="w-10 h-10 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center text-gray-600 dark:text-gray-400 overflow-hidden">
                             {pass.student.profile_image ? (
-                              <img src={(pass.student.profile_image?.startsWith('http') ? pass.student.profile_image : `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}${pass.student.profile_image}`)} alt="Profile" className="w-full h-full object-cover grayscale" />
+                              <img src={(pass.student.profile_image?.startsWith('http') ? pass.student.profile_image : `${import.meta.env.VITE_API_URL}${pass.student.profile_image}`)} alt="Profile" className="w-full h-full object-cover grayscale" />
                             ) : (
                               <User size={20} />
                             )}

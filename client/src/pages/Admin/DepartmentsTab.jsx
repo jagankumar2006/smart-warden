@@ -15,10 +15,10 @@ const DepartmentsTab = () => {
   const fetchData = async () => {
     try {
       const [deptRes, hostelRes] = await Promise.all([
-        fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/admin/departments`, {
+        fetch(`${import.meta.env.VITE_API_URL}/api/admin/departments`, {
           headers: { Authorization: `Bearer ${token}` }
         }),
-        fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/admin/hostels`, {
+        fetch(`${import.meta.env.VITE_API_URL}/api/admin/hostels`, {
           headers: { Authorization: `Bearer ${token}` }
         })
       ]);
@@ -44,7 +44,7 @@ const DepartmentsTab = () => {
     if (!name.trim()) return;
     try {
       const url = type === 'dept' ? '/api/admin/departments' : '/api/admin/hostels';
-      const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}${url}`, {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}${url}`, {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',
@@ -68,7 +68,7 @@ const DepartmentsTab = () => {
   const handleDelete = async (type, id) => {
     try {
       const url = type === 'dept' ? `/api/admin/departments/${id}` : `/api/admin/hostels/${id}`;
-      const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}${url}`, {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}${url}`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` }
       });

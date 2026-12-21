@@ -38,7 +38,7 @@ const DashboardLayout = () => {
             <div className="flex items-center space-x-3">
               <div className="w-8 h-8 rounded-full bg-primary-100 dark:bg-primary-900 flex items-center justify-center overflow-hidden">
                 {user?.profile_image ? (
-                  <img src={(user.profile_image?.startsWith('http') ? user.profile_image : `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}${user.profile_image}`)} alt="Profile" className="w-full h-full object-cover" />
+                  <img src={(user.profile_image?.startsWith('http') ? user.profile_image : `${import.meta.env.VITE_API_URL}${user.profile_image}`)} alt="Profile" className="w-full h-full object-cover" />
                 ) : (
                   <span className="text-primary-600 dark:text-primary-400 font-bold text-sm">
                     {user?.name?.charAt(0) || 'U'}

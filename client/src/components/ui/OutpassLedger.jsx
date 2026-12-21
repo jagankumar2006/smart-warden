@@ -26,7 +26,7 @@ const OutpassLedger = ({ passes, canEditTimings = false, onRefresh }) => {
 
   const { token } = useAuthStore();
   const { addToast } = useToastStore();
-  const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+  const apiUrl = import.meta.env.VITE_API_URL;
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();

@@ -77,7 +77,7 @@ const Sidebar = ({ isMobileOpen, setIsMobileOpen }) => {
             >
               <div className="w-8 h-8 rounded-lg bg-primary-600 flex items-center justify-center overflow-hidden">
                 {user?.profile_image ? (
-                  <img src={(user.profile_image?.startsWith('http') ? user.profile_image : `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}${user.profile_image}`)} alt="Profile" className="w-full h-full object-cover" />
+                  <img src={(user.profile_image?.startsWith('http') ? user.profile_image : `${import.meta.env.VITE_API_URL}${user.profile_image}`)} alt="Profile" className="w-full h-full object-cover" />
                 ) : (
                   <Building2 className="w-4 h-4 text-white" />
                 )}

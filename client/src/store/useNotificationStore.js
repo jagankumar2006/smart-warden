@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { io } from 'socket.io-client';
 import useToastStore from './useToastStore';
 
-const URL = import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5000';
+const URL = import.meta.env.VITE_API_URL?.replace('/api', '');
 
 const useNotificationStore = create((set, get) => ({
   socket: null,

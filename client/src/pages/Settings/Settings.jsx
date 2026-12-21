@@ -30,7 +30,7 @@ const Settings = () => {
 
   const onUpdateProfile = async (data) => {
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/auth/profile`, {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/auth/profile`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -60,7 +60,7 @@ const Settings = () => {
 
     setUploadingImage(true);
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/auth/profile-picture`, {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/auth/profile-picture`, {
         method: 'PUT',
         headers: {
           Authorization: `Bearer ${useAuthStore.getState().token}`
@@ -90,7 +90,7 @@ const Settings = () => {
   const handlePasswordChange = async (e) => {
     e.preventDefault();
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/auth/password`, {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/auth/password`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -138,7 +138,7 @@ const Settings = () => {
                 onClick={() => fileInputRef.current.click()}
               >
                 {user.profile_image ? (
-                  <img src={(user.profile_image?.startsWith('http') ? user.profile_image : `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}${user.profile_image}`)} alt="Profile" className="w-full h-full object-cover" />
+                  <img src={(user.profile_image?.startsWith('http') ? user.profile_image : `${import.meta.env.VITE_API_URL}${user.profile_image}`)} alt="Profile" className="w-full h-full object-cover" />
                 ) : (
                   user.name.charAt(0)
                 )}

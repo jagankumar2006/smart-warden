@@ -12,7 +12,7 @@ const ExportControls = ({ onFilterChange, statusFilter = 'ALL', search = '' }) =
 
   const { token } = useAuthStore();
   const { addToast } = useToastStore();
-  const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+  const apiUrl = import.meta.env.VITE_API_URL;
 
   const buildQueryString = (extra = {}) => {
     const params = new URLSearchParams();

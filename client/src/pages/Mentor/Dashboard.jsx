@@ -21,7 +21,7 @@ const MentorDashboard = () => {
 
   const fetchPasses = async () => {
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/gatepass`, {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/gatepass`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
@@ -47,7 +47,7 @@ const MentorDashboard = () => {
     const nextStatus = action === 'approve' ? 'PENDING_HOD' : 'REJECTED';
 
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/gatepass/${id}/status`, {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/gatepass/${id}/status`, {
         method: 'PATCH',
         headers: {
           Authorization: `Bearer ${token}`,
@@ -206,7 +206,7 @@ const MentorDashboard = () => {
                               src={
                                 pass.student.profile_image?.startsWith('http')
                                   ? pass.student.profile_image
-                                  : `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}${pass.student.profile_image}`
+                                  : `${import.meta.env.VITE_API_URL}${pass.student.profile_image}`
                               }
                               alt="Profile"
                               className="w-full h-full object-cover"
@@ -247,7 +247,7 @@ const MentorDashboard = () => {
                           href={
                             pass.document_url?.startsWith('http')
                               ? pass.document_url
-                              : `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}${pass.document_url}`
+                              : `${import.meta.env.VITE_API_URL}${pass.document_url}`
                           }
                           target="_blank"
                           rel="noopener noreferrer"

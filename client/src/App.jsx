@@ -91,7 +91,7 @@ function App() {
     const fetchUser = async () => {
       if (!token) return;
       try {
-        const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/auth/me`, {
+        const res = await fetch(`${import.meta.env.VITE_API_URL}/api/auth/me`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (res.ok) {
@@ -119,7 +119,7 @@ function App() {
 
     const fetchNotifications = async () => {
       try {
-        const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/auth/notifications`, {
+        const res = await fetch(`${import.meta.env.VITE_API_URL}/api/auth/notifications`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (res.ok) {

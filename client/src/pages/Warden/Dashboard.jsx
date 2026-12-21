@@ -19,7 +19,7 @@ const WardenDashboard = () => {
   useEffect(() => {
     const fetchPasses = async () => {
       try {
-        const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/gatepass`, {
+        const res = await fetch(`${import.meta.env.VITE_API_URL}/api/gatepass`, {
           headers: { Authorization: `Bearer ${token}` }
         });
         if (res.ok) {
@@ -39,7 +39,7 @@ const WardenDashboard = () => {
 
   const fetchPassesAfterAction = async () => {
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/gatepass`, {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/gatepass`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (res.ok) {
@@ -58,7 +58,7 @@ const WardenDashboard = () => {
       const body = { status };
       if (reason) body.rejection_reason = reason;
 
-      const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/gatepass/${id}/status`, {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/gatepass/${id}/status`, {
         method: 'PATCH',
         headers: { 
           Authorization: `Bearer ${token}`,
@@ -192,7 +192,7 @@ const WardenDashboard = () => {
                       <div className="flex items-center space-x-3">
                         <div className="w-10 h-10 rounded-full bg-primary-100 dark:bg-primary-900/40 flex items-center justify-center text-primary-700 dark:text-primary-400 overflow-hidden">
                           {pass.student.profile_image ? (
-                            <img src={(pass.student.profile_image?.startsWith('http') ? pass.student.profile_image : `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}${pass.student.profile_image}`)} alt="Profile" className="w-full h-full object-cover" />
+                            <img src={(pass.student.profile_image?.startsWith('http') ? pass.student.profile_image : `${import.meta.env.VITE_API_URL}${pass.student.profile_image}`)} alt="Profile" className="w-full h-full object-cover" />
                           ) : (
                             <User size={20} />
                           )}
@@ -248,7 +248,7 @@ const WardenDashboard = () => {
                       <div className="flex items-center space-x-3">
                         <div className="w-10 h-10 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-gray-500 overflow-hidden">
                           {pass.student.profile_image ? (
-                            <img src={(pass.student.profile_image?.startsWith('http') ? pass.student.profile_image : `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}${pass.student.profile_image}`)} alt="Profile" className="w-full h-full object-cover" />
+                            <img src={(pass.student.profile_image?.startsWith('http') ? pass.student.profile_image : `${import.meta.env.VITE_API_URL}${pass.student.profile_image}`)} alt="Profile" className="w-full h-full object-cover" />
                           ) : (
                             <User size={20} />
                           )}

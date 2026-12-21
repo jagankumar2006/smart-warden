@@ -35,7 +35,7 @@ const AccountManagementPanel = () => {
   const [department, setDepartment] = useState(user?.department || '');
   const [hostelBlock, setHostelBlock] = useState('');
 
-  const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+  const apiUrl = import.meta.env.VITE_API_URL;
 
   const fetchAccounts = useCallback(async () => {
     if (!token || allowedRoles.length === 0) return;

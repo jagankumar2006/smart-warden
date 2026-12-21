@@ -19,7 +19,7 @@ const StudentDashboard = () => {
   useEffect(() => {
     const fetchPasses = async () => {
       try {
-        const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/gatepass`, {
+        const res = await fetch(`${import.meta.env.VITE_API_URL}/api/gatepass`, {
           headers: { Authorization: `Bearer ${token}` }
         });
         if (res.ok) {
@@ -39,7 +39,7 @@ const StudentDashboard = () => {
 
   const fetchPassesForModal = async () => {
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/gatepass`, {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/gatepass`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (res.ok) {
@@ -194,7 +194,7 @@ const StudentDashboard = () => {
                       </td>
                       <td className="p-4 text-sm text-gray-600 dark:text-gray-400">
                         {pass.document_url ? (
-                          <a href={(pass.document_url?.startsWith('http') ? pass.document_url : `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}${pass.document_url}`)} target="_blank" rel="noopener noreferrer" className="text-primary-500 hover:text-primary-600 flex items-center">
+                          <a href={(pass.document_url?.startsWith('http') ? pass.document_url : `${import.meta.env.VITE_API_URL}${pass.document_url}`)} target="_blank" rel="noopener noreferrer" className="text-primary-500 hover:text-primary-600 flex items-center">
                             <FileText size={16} className="mr-1" /> View
                           </a>
                         ) : (

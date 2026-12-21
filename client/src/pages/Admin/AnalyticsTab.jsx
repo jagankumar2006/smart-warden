@@ -12,7 +12,7 @@ const AnalyticsTab = () => {
   useEffect(() => {
     const fetchAnalytics = async () => {
       try {
-        const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/admin/analytics`, {
+        const res = await fetch(`${import.meta.env.VITE_API_URL}/api/admin/analytics`, {
           headers: { Authorization: `Bearer ${token}` }
         });
         if (res.ok) {

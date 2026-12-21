@@ -23,10 +23,10 @@ const AdminDashboard = () => {
   const fetchData = async () => {
     try {
       const [usersRes, statsRes] = await Promise.all([
-        fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/admin/users`, {
+        fetch(`${import.meta.env.VITE_API_URL}/api/admin/users`, {
           headers: { Authorization: `Bearer ${token}` }
         }),
-        fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/admin/stats`, {
+        fetch(`${import.meta.env.VITE_API_URL}/api/admin/stats`, {
           headers: { Authorization: `Bearer ${token}` }
         })
       ]);
@@ -53,7 +53,7 @@ const AdminDashboard = () => {
 
   const handleUpdateRole = async (userId) => {
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/admin/users/${userId}`, {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/admin/users/${userId}`, {
         method: 'PATCH',
         headers: { 
           'Content-Type': 'application/json',
@@ -150,7 +150,7 @@ const AdminDashboard = () => {
                 onClick={async () => {
                   try {
                     const res = await fetch(
-                      `${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/gatepass/archive-old`,
+                      `${import.meta.env.VITE_API_URL}/api/gatepass/archive-old`,
                       { method: 'POST', headers: { Authorization: `Bearer ${token}` } }
                     );
                     const data = await res.json().catch(() => null);

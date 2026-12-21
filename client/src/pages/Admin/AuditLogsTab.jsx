@@ -11,7 +11,7 @@ const AuditLogsTab = () => {
   useEffect(() => {
     const fetchLogs = async () => {
       try {
-        const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/admin/audit-logs`, {
+        const res = await fetch(`${import.meta.env.VITE_API_URL}/api/admin/audit-logs`, {
           headers: { Authorization: `Bearer ${token}` }
         });
         if (res.ok) {

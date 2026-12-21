@@ -39,7 +39,7 @@ const NewPassModal = ({ isOpen, onClose, onSuccess }) => {
     }
 
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/gatepass`, {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/gatepass`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,

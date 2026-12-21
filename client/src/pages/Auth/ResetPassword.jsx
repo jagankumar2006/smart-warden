@@ -28,7 +28,7 @@ const ResetPassword = () => {
 
   const onSubmit = async (data) => {
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/recovery/reset-password/${token}`, {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/recovery/reset-password/${token}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ newPassword: data.password })
