@@ -3,8 +3,8 @@ import { Download, FileSpreadsheet, Calendar } from 'lucide-react';
 import useAuthStore from '../../store/useAuthStore';
 import useToastStore from '../../store/useToastStore';
 
-const ExportControls = ({ onFilterChange, statusFilter = 'ALL', search = '' }) => {
-  const [period, setPeriod] = useState('6months');
+const ExportControls = ({ onFilterChange, statusFilter = 'ALL', search = '', defaultPeriod = '6months' }) => {
+  const [period, setPeriod] = useState(defaultPeriod);
   const [week, setWeek] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
@@ -86,9 +86,9 @@ const ExportControls = ({ onFilterChange, statusFilter = 'ALL', search = '' }) =
           }}
           className="input-field text-xs py-1.5 w-auto"
         >
-          <option value="6months">Last 6 Months</option>
           <option value="week">This Week</option>
           <option value="month">This Month</option>
+          <option value="6months">Last 6 Months</option>
           <option value="custom">Custom Range</option>
         </select>
 

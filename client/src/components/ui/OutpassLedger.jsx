@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Search, History, Clock, X, Edit2, ShieldCheck } from 'lucide-react';
 import useAuthStore from '../../store/useAuthStore';
 import useToastStore from '../../store/useToastStore';
@@ -19,7 +19,9 @@ const STATUS_BADGE = {
 const OutpassLedger = ({ passes, canEditTimings = false, onRefresh }) => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
-  const [dateFilters, setDateFilters] = useState({ period: '6months', week: '', startDate: '', endDate: '' });
+  const [dateFilters, setDateFilters] = useState({ period: 'week', week: '', startDate: '', endDate: '' });
+  const [ledgerPasses, setLedgerPasses] = useState(passes);
+  const [loadingRange, setLoadingRange] = useState(false);
   const [auditModal, setAuditModal] = useState({ open: false, pass: null, logs: [], loading: false });
   const [timingModal, setTimingModal] = useState({ open: false, pass: null, out_date: '', return_date: '', reason: '' });
   const [savingTiming, setSavingTiming] = useState(false);
@@ -28,10 +30,51 @@ const OutpassLedger = ({ passes, canEditTimings = false, onRefresh }) => {
   const { addToast } = useToastStore();
   const apiUrl = import.meta.env.VITE_API_URL;
 
+  useEffect(() => {
+    if (dateFilters.period === 'week' && !dateFilters.week) {
+      setLedgerPasses(passes);
+      return;
+    }
+
+    if (dateFilters.period === 'custom' && !dateFilters.startDate && !dateFilters.endDate) {
+      return;
+    }
+
+    let cancelled = false;
+    const fetchRange = async () => {
+      setLoadingRange(true);
+      try {
+        const params = new URLSearchParams();
+        params.set('period', dateFilters.period);
+        if (dateFilters.week) params.set('week', dateFilters.week);
+        if (dateFilters.period === 'custom') {
+          if (dateFilters.startDate) params.set('startDate', dateFilters.startDate);
+          if (dateFilters.endDate) params.set('endDate', dateFilters.endDate);
+        }
+        const res = await fetch(`${apiUrl}/api/gatepass?${params.toString()}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.ok && !cancelled) {
+          const data = await res.json();
+          setLedgerPasses(data.gatePasses || []);
+        }
+      } catch {
+        if (!cancelled) addToast('Failed to load historical ledger records', 'error');
+      } finally {
+        if (!cancelled) setLoadingRange(false);
+      }
+    };
+
+    fetchRange();
+    return () => {
+      cancelled = true;
+    };
+  }, [dateFilters, passes, apiUrl, token, addToast]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     const now = new Date();
-    return passes.filter((p) => {
+    return ledgerPasses.filter((p) => {
       const matchesStatus =
         statusFilter === 'ALL'
           ? true
@@ -60,7 +103,7 @@ const OutpassLedger = ({ passes, canEditTimings = false, onRefresh }) => {
       }
       return matchesStatus && matchesQuery && matchesDate;
     });
-  }, [passes, search, statusFilter, dateFilters]);
+  }, [ledgerPasses, search, statusFilter, dateFilters]);
 
   const openAudit = async (pass) => {
     setAuditModal({ open: true, pass, logs: [], loading: true });
@@ -168,6 +211,7 @@ const OutpassLedger = ({ passes, canEditTimings = false, onRefresh }) => {
       </div>
 
       <ExportControls
+        defaultPeriod="week"
         statusFilter={statusFilter}
         search={search}
         onFilterChange={(f) => setDateFilters(f)}
@@ -186,7 +230,13 @@ const OutpassLedger = ({ passes, canEditTimings = false, onRefresh }) => {
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-100 dark:divide-dark-border">
-            {filtered.length === 0 ? (
+            {loadingRange ? (
+              <tr>
+                <td colSpan="6" className="py-8 text-center text-zinc-500">
+                  Loading ledger records...
+                </td>
+              </tr>
+            ) : filtered.length === 0 ? (
               <tr>
                 <td colSpan="6" className="py-8 text-center text-zinc-500">
                   No outpass records match your filter.

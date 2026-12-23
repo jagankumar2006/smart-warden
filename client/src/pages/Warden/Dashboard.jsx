@@ -19,7 +19,7 @@ const WardenDashboard = () => {
   useEffect(() => {
     const fetchPasses = async () => {
       try {
-        const res = await fetch(`${import.meta.env.VITE_API_URL}/api/gatepass`, {
+        const res = await fetch(`${import.meta.env.VITE_API_URL}/api/gatepass?period=week&includeActive=true`, {
           headers: { Authorization: `Bearer ${token}` }
         });
         if (res.ok) {

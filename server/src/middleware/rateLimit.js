@@ -1,9 +1,18 @@
-const createRateLimiter = ({ windowMs, max, message }) => {
+const createRateLimiter = ({ windowMs, max, message, keyGenerator }) => {
   const hits = new Map();
 
   return (req, res, next) => {
-    const key = req.ip || req.connection?.remoteAddress || 'unknown';
+    const key = keyGenerator
+      ? keyGenerator(req)
+      : req.ip || req.connection?.remoteAddress || 'unknown';
     const now = Date.now();
+
+    if (hits.size > 1000) {
+      for (const [k, v] of hits.entries()) {
+        if (now > v.resetAt) hits.delete(k);
+      }
+    }
+
     const entry = hits.get(key);
 
     if (!entry || now > entry.resetAt) {

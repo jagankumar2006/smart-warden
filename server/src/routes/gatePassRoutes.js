@@ -11,6 +11,7 @@ const qrVerifyLimiter = createRateLimiter({
   windowMs: 60 * 1000,
   max: 60,
   message: 'Too many QR verification attempts. Please wait a moment.',
+  keyGenerator: (req) => req.user?.userId || req.ip,
 });
 
 /**

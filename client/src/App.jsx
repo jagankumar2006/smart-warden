@@ -1,24 +1,25 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { useEffect } from 'react';
+import { useEffect, lazy, Suspense } from 'react';
 import useAuthStore from './store/useAuthStore';
 import useNotificationStore from './store/useNotificationStore';
 import Login from './pages/Auth/Login';
-import Register from './pages/Auth/Register';
-import ForgotPassword from './pages/Auth/ForgotPassword';
-import ResetPassword from './pages/Auth/ResetPassword';
-import ForcePasswordChange from './pages/Auth/ForcePasswordChange';
 import DashboardLayout from './layouts/DashboardLayout';
-import StudentDashboard from './pages/Student/Dashboard';
-import MentorDashboard from './pages/Mentor/Dashboard';
-import HodDashboard from './pages/HOD/Dashboard';
-import WardenDashboard from './pages/Warden/Dashboard';
-import SecurityDashboard from './pages/Security/Dashboard';
-import AdminDashboard from './pages/Admin/Dashboard';
-import Settings from './pages/Settings/Settings';
-import Notifications from './pages/Notifications/Notifications';
 import ToastContainer from './components/ui/ToastContainer';
 import ErrorBoundary from './components/ui/ErrorBoundary';
 import { AppShellSkeleton } from './components/ui/SkeletonLoader';
+
+const Register = lazy(() => import('./pages/Auth/Register'));
+const ForgotPassword = lazy(() => import('./pages/Auth/ForgotPassword'));
+const ResetPassword = lazy(() => import('./pages/Auth/ResetPassword'));
+const ForcePasswordChange = lazy(() => import('./pages/Auth/ForcePasswordChange'));
+const StudentDashboard = lazy(() => import('./pages/Student/Dashboard'));
+const MentorDashboard = lazy(() => import('./pages/Mentor/Dashboard'));
+const HodDashboard = lazy(() => import('./pages/HOD/Dashboard'));
+const WardenDashboard = lazy(() => import('./pages/Warden/Dashboard'));
+const SecurityDashboard = lazy(() => import('./pages/Security/Dashboard'));
+const AdminDashboard = lazy(() => import('./pages/Admin/Dashboard'));
+const Settings = lazy(() => import('./pages/Settings/Settings'));
+const Notifications = lazy(() => import('./pages/Notifications/Notifications'));
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
   const { isAuthenticated, user, authStatus } = useAuthStore();
@@ -159,6 +160,7 @@ function App() {
       <div className="min-h-screen font-sans">
         <ToastContainer />
         <ErrorBoundary>
+          <Suspense fallback={<AppShellSkeleton />}>
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
@@ -222,6 +224,7 @@ function App() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>
+          </Suspense>
         </ErrorBoundary>
       </div>
     </Router>

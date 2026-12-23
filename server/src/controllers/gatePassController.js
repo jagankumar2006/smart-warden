@@ -39,8 +39,15 @@ const verifyQrSignature = (passId, storedToken) => {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 };
 
-const syncExpiredAndOverdue = async () => {
-  const now = formatMySqlDate();
+let lastSyncAt = 0;
+const SYNC_INTERVAL_MS = 30 * 1000;
+
+const syncExpiredAndOverdue = async (force = false) => {
+  const nowMs = Date.now();
+  if (!force && nowMs - lastSyncAt < SYNC_INTERVAL_MS) return;
+  lastSyncAt = nowMs;
+
+  const now = formatMySqlDate(nowMs);
   await db.execute(
     `UPDATE GatePass
      SET status = 'EXPIRED', updated_at = ?
@@ -205,7 +212,7 @@ exports.createGatePass = async (req, res) => {
 
 const buildFilteredQuery = async (user, queryParams = {}) => {
   const { role, userId } = user;
-  const { period = '6months', week, startDate, endDate, status, search, includeArchived } = queryParams;
+  const { period = '6months', week, startDate, endDate, status, search, includeArchived, includeActive } = queryParams;
 
   const conditions = [];
   const params = [];
@@ -243,7 +250,13 @@ const buildFilteredQuery = async (user, queryParams = {}) => {
     conditions.push('gp.week_key = ?');
     params.push(week);
   } else if (period === 'week') {
-    conditions.push('gp.week_key = ?');
+    if (includeActive === 'true') {
+      conditions.push(
+        "(gp.week_key = ? OR gp.status IN ('PENDING_MENTOR', 'PENDING_HOD', 'PENDING_WARDEN', 'APPROVED', 'EXITED', 'OVERDUE'))"
+      );
+    } else {
+      conditions.push('gp.week_key = ?');
+    }
     params.push(getIsoWeekKey(new Date()));
   } else if (period === 'month') {
     conditions.push('gp.created_at >= DATE_SUB(NOW(), INTERVAL 1 MONTH)');
@@ -281,7 +294,9 @@ exports.getGatePasses = async (req, res) => {
   try {
     await syncExpiredAndOverdue();
     const { whereClause, params } = await buildFilteredQuery(req.user, req.query);
-    const query = `${BASE_SELECT}${whereClause} ORDER BY gp.created_at DESC`;
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 1000, 1), 5000);
+    const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
+    const query = `${BASE_SELECT}${whereClause} ORDER BY gp.created_at DESC LIMIT ${limit} OFFSET ${offset}`;
 
     const [rows] = await db.execute(query, params);
     const gatePasses = rows.map((r) => formatGatePassRow(r, req.user.role));
@@ -572,7 +587,7 @@ exports.verifyQr = async (req, res) => {
 
 exports.updateGatePassStatus = async (req, res) => {
   try {
-    await syncExpiredAndOverdue();
+    await syncExpiredAndOverdue(true);
     const { id } = req.params;
     const { status, rejection_reason } = req.body;
     const { role, userId } = req.user;
