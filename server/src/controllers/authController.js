@@ -14,6 +14,13 @@ const ALLOWED_CREATION_MAP = {
   MENTOR: ['STUDENT'],
 };
 
+const resolveUserDepartment = async (user) => {
+  if (user?.department) return user.department;
+  if (!user?.userId) return null;
+  const [rows] = await db.execute('SELECT department FROM User WHERE id = ?', [user.userId]);
+  return rows[0]?.department || null;
+};
+
 exports.register = async (req, res) => {
   await logAction({
     actionType: 'UNAUTHORIZED_REGISTER_ATTEMPT',
@@ -70,10 +77,10 @@ exports.createManagedAccount = async (req, res) => {
     let assignedMentorId = null;
 
     if (creator.role === 'HOD') {
-      assignedDept = creator.department || department || null;
+      assignedDept = (await resolveUserDepartment(creator)) || department || null;
       assignedBlock = null;
     } else if (creator.role === 'MENTOR') {
-      assignedDept = creator.department || department || null;
+      assignedDept = (await resolveUserDepartment(creator)) || department || null;
       assignedMentorId = creator.userId;
     } else if (creator.role === 'ADMIN') {
       if (targetRole !== 'HOD') assignedDept = null;
@@ -138,7 +145,7 @@ exports.createManagedAccount = async (req, res) => {
 
 exports.getManagedAccounts = async (req, res) => {
   try {
-    const { role, userId, department } = req.user;
+    const { role, userId } = req.user;
     let query =
       'SELECT u.id, u.name, u.email, u.role, u.department, u.hostel_block, u.mentor_id, m.name AS mentor_name, u.date_of_birth, u.phone_number, u.parent_mobile_1, u.parent_mobile_2, u.created_at FROM User u LEFT JOIN User m ON u.mentor_id = m.id';
     let params = [];
@@ -146,12 +153,12 @@ exports.getManagedAccounts = async (req, res) => {
     if (role === 'ADMIN') {
       query += " WHERE u.role IN ('HOD', 'WARDEN', 'SECURITY') ORDER BY u.created_at DESC";
     } else if (role === 'HOD') {
-      if (department) {
-        query += " WHERE u.role IN ('MENTOR', 'STUDENT') AND u.department = ? ORDER BY u.created_at DESC";
-        params = [department];
-      } else {
-        query += " WHERE u.role IN ('MENTOR', 'STUDENT') ORDER BY u.created_at DESC";
+      const hodDepartment = await resolveUserDepartment(req.user);
+      if (!hodDepartment) {
+        return res.status(200).json({ accounts: [] });
       }
+      query += " WHERE u.role IN ('MENTOR', 'STUDENT') AND u.department = ? ORDER BY u.created_at DESC";
+      params = [hodDepartment];
     } else if (role === 'MENTOR') {
       query += " WHERE u.role = 'STUDENT' AND u.mentor_id = ? ORDER BY u.created_at DESC";
       params = [userId];
@@ -220,6 +227,8 @@ exports.bulkImportAccounts = async (req, res) => {
 
     const defaultPasswordHash = await bcrypt.hash('password123', 10);
     const now = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    const creatorDepartment =
+      creator.role === 'HOD' || creator.role === 'MENTOR' ? await resolveUserDepartment(creator) : null;
 
     const succeeded = [];
     const failedRecords = [];
@@ -285,10 +294,10 @@ exports.bulkImportAccounts = async (req, res) => {
       let assignedMentorId = null;
 
       if (creator.role === 'HOD') {
-        assignedDept = creator.department || rowDept || null;
+        assignedDept = creatorDepartment || rowDept || null;
         assignedBlock = null;
       } else if (creator.role === 'MENTOR') {
-        assignedDept = creator.department || rowDept || null;
+        assignedDept = creatorDepartment || rowDept || null;
         assignedMentorId = creator.userId;
       } else if (creator.role === 'ADMIN') {
         if (targetRole !== 'HOD') assignedDept = null;
@@ -381,6 +390,7 @@ exports.login = async (req, res) => {
       role: user.role,
       name: user.name,
       email: user.email,
+      department: user.department || null,
       must_change_password: Boolean(user.must_change_password),
     };
 
@@ -397,7 +407,14 @@ exports.login = async (req, res) => {
     res.status(200).json({
       message: 'Login successful',
       token,
-      user: payload,
+      user: {
+        id: user.id,
+        ...payload,
+        hostel_block: user.hostel_block || null,
+        profile_image: user.profile_image || null,
+        phone_number: user.phone_number || null,
+        emergency_contact: user.emergency_contact || null,
+      },
     });
   } catch (error) {
     console.error('Login error:', error);

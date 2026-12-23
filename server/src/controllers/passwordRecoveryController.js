@@ -37,7 +37,8 @@ exports.requestPasswordReset = async (req, res) => {
       [tokenId, user.id, hashedToken, expiresAtIso, date]
     );
 
-    const resetUrl = `${process.env.CLIENT_URL || 'http://localhost:5173'}/reset-password/${resetToken}`;
+    const clientOrigin = process.env.CLIENT_URL || process.env.FRONTEND_URL || 'http://localhost:5173';
+    const resetUrl = `${clientOrigin.replace(/\/$/, '')}/reset-password/${resetToken}`;
 
     // Send response immediately so UI doesn't hang
     res.status(200).json({ message: 'If an account with that email exists, we have sent a reset link.' });

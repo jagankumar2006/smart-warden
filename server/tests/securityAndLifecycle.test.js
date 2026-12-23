@@ -484,4 +484,44 @@ describe('Smart Warden — RBAC, Security, QR & Export Verification', () => {
       expect(executedSql.some((s) => s.includes('INSERT INTO AuditLog'))).toBe(true);
     });
   });
+
+  describe('Department Scoping & Login Payload Completeness', () => {
+    test('getManagedAccounts resolves HOD department from DB and never leaks other departments', async () => {
+      const dbSpy = jest.spyOn(db, 'execute').mockImplementation(async (sql, params) => {
+        if (sql.includes('SELECT department FROM User WHERE id = ?')) {
+          return [[{ department: 'CSE' }]];
+        }
+        if (sql.includes("WHERE u.role IN ('MENTOR', 'STUDENT') AND u.department = ?")) {
+          expect(params).toEqual(['CSE']);
+          return [[{ id: 'stu-1', name: 'CSE Student', role: 'STUDENT', department: 'CSE' }]];
+        }
+        return [[]];
+      });
+
+      const res = makeRes();
+      await authController.getManagedAccounts(
+        { user: { userId: 'hod-1', role: 'HOD' } },
+        res
+      );
+      dbSpy.mockRestore();
+
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith({
+        accounts: [{ id: 'stu-1', name: 'CSE Student', role: 'STUDENT', department: 'CSE' }],
+      });
+    });
+
+    test('getManagedAccounts returns empty array when HOD has no department assigned', async () => {
+      const dbSpy = jest.spyOn(db, 'execute').mockResolvedValueOnce([[{ department: null }]]);
+      const res = makeRes();
+      await authController.getManagedAccounts(
+        { user: { userId: 'hod-unassigned', role: 'HOD' } },
+        res
+      );
+      dbSpy.mockRestore();
+
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith({ accounts: [] });
+    });
+  });
 });

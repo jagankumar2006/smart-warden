@@ -56,7 +56,7 @@ const AdminDashboard = () => {
   }, [fetchData]);
 
   const handleUpdateRole = async (userId) => {
-    if (userId === user.id) return;
+    if (userId === (user?.id || user?.userId)) return;
     try {
       const res = await fetch(`${import.meta.env.VITE_API_URL}/api/admin/users/${userId}`, {
         method: 'PATCH',
@@ -82,7 +82,7 @@ const AdminDashboard = () => {
   };
 
   const handleDeleteUser = async () => {
-    if (!confirmDeleteUser || confirmDeleteUser.id === user.id) return;
+    if (!confirmDeleteUser || confirmDeleteUser.id === (user?.id || user?.userId)) return;
     setDeletingUserId(confirmDeleteUser.id);
     try {
       const res = await fetch(`${import.meta.env.VITE_API_URL}/api/admin/users/${confirmDeleteUser.id}`, {
@@ -108,9 +108,13 @@ const AdminDashboard = () => {
     }
   };
 
+  const currentUserId = user?.id || user?.userId;
   const totalUsers = Object.values(stats.users || {}).reduce((a, b) => a + b, 0);
   const totalPasses = Object.values(stats.passes || {}).reduce((a, b) => a + b, 0);
-  const pendingPasses = (stats.passes?.PENDING_HOD || 0) + (stats.passes?.PENDING_WARDEN || 0);
+  const pendingPasses =
+    (stats.passes?.PENDING_MENTOR || 0) +
+    (stats.passes?.PENDING_HOD || 0) +
+    (stats.passes?.PENDING_WARDEN || 0);
 
   const filteredUsers = users.filter((u) => {
     if (roleFilter !== 'ALL' && u.role !== roleFilter) return false;
@@ -386,7 +390,7 @@ const AdminDashboard = () => {
                     ) : null}
                   </td>
                   <td className="py-4 pl-4 text-right whitespace-nowrap">
-                    {u.id === user.id ? (
+                    {u.id === currentUserId ? (
                       <span className="text-xs font-medium text-gray-400 dark:text-gray-500">Current account</span>
                     ) : editingUserId === u.id ? (
                       <div className="flex justify-end gap-2">
