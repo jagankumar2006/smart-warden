@@ -102,10 +102,22 @@ function App() {
         if (res.ok) {
           const data = await res.json();
           setUser(data.user);
-        } else {
+        } else if (res.status === 401 || res.status === 403) {
           logout();
         }
       } catch (err) {
+        // When offline at the gate, keep valid non-expired JWT sessions alive so cached QR passes remain viewable
+        try {
+          const base64Url = token.split('.')[1];
+          const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+          const payload = JSON.parse(atob(base64));
+          if (payload?.userId && payload?.role && (!payload.exp || payload.exp * 1000 > Date.now())) {
+            setUser({ id: payload.userId, ...payload });
+            return;
+          }
+        } catch {
+          // Malformed token falls through to logout
+        }
         console.error('Auth verification failed:', err);
         logout();
       }

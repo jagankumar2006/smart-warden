@@ -1,54 +1,95 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 
 import { motion } from 'framer-motion';
-import { Plus, Clock, CheckCircle, XCircle, FileText, QrCode } from 'lucide-react';
+import { Plus, Clock, CheckCircle, XCircle, FileText, QrCode, WifiOff } from 'lucide-react';
 import useAuthStore from '../../store/useAuthStore';
 import NewPassModal from './NewPassModal';
 import QrModal from './QrModal';
 import ExportControls from '../../components/ui/ExportControls';
 import { DashboardSkeleton } from '../../components/ui/SkeletonLoader';
 
+const QR_READY_STATUSES = ['APPROVED', 'EXITED', 'OVERDUE'];
+const getQrCacheKey = (userId) => (userId ? `sw_cached_qr_passes_${userId}` : null);
+
+const saveCachedQrPasses = (userId, gatePasses) => {
+  const key = getQrCacheKey(userId);
+  if (!key) return;
+  try {
+    const cacheable = (gatePasses || [])
+      .filter((p) => QR_READY_STATUSES.includes(p.status) && p.qr_token)
+      .map((p) => ({
+        id: p.id,
+        reason: p.reason,
+        status: p.status,
+        out_date: p.out_date,
+        return_date: p.return_date,
+        qr_token: p.qr_token,
+      }));
+    localStorage.setItem(key, JSON.stringify(cacheable));
+  } catch {
+    // Ignore storage quota errors
+  }
+};
+
+const readCachedQrPasses = (userId) => {
+  const key = getQrCacheKey(userId);
+  if (!key) return [];
+  try {
+    const raw = localStorage.getItem(key);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
 const StudentDashboard = () => {
   const [passes, setPasses] = useState([]);
   const [initialLoading, setInitialLoading] = useState(true);
+  const [isOffline, setIsOffline] = useState(!navigator.onLine);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedPassForQr, setSelectedPassForQr] = useState(null);
   const [activeTab, setActiveTab] = useState('overview');
-  const { token } = useAuthStore();
+  const { token, user } = useAuthStore();
+  const currentUserId = user?.id || user?.userId;
 
-  useEffect(() => {
-    const fetchPasses = async () => {
-      try {
-        const res = await fetch(`${import.meta.env.VITE_API_URL}/api/gatepass`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        if (res.ok) {
-          const data = await res.json();
-          setPasses(data.gatePasses);
-        }
-      } catch (error) {
-        console.error('Error fetching passes:', error);
-      } finally {
-        setInitialLoading(false);
-      }
-    };
-    fetchPasses();
-  }, [token]);
-
-  if (initialLoading) return <DashboardSkeleton />;
-
-  const fetchPassesForModal = async () => {
+  const fetchPasses = useCallback(async () => {
     try {
       const res = await fetch(`${import.meta.env.VITE_API_URL}/api/gatepass`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (res.ok) {
         const data = await res.json();
-        setPasses(data.gatePasses);
+        const list = data.gatePasses || [];
+        setPasses(list);
+        setIsOffline(false);
+        saveCachedQrPasses(currentUserId, list);
       }
-    } catch (error) {
-      console.error('Error fetching passes:', error);
+    } catch {
+      const cached = readCachedQrPasses(currentUserId);
+      setPasses(cached);
+      setIsOffline(true);
+    } finally {
+      setInitialLoading(false);
     }
+  }, [token, currentUserId]);
+
+  useEffect(() => {
+    fetchPasses();
+    const handleOnline = () => fetchPasses();
+    const handleOffline = () => setIsOffline(true);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, [fetchPasses]);
+
+  if (initialLoading) return <DashboardSkeleton />;
+
+  const fetchPassesForModal = () => {
+    fetchPasses();
   };
 
   const getStatusColor = (status) => {
@@ -85,8 +126,19 @@ const StudentDashboard = () => {
     return status.charAt(0) + status.slice(1).toLowerCase();
   };
 
+  const activeQrPasses = passes.filter((p) => QR_READY_STATUSES.includes(p.status) && p.qr_token);
+
   return (
     <div className="space-y-6">
+      {isOffline && (
+        <div className="flex items-center gap-2.5 px-4 py-3 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/40 text-amber-800 dark:text-amber-200 text-sm">
+          <WifiOff size={18} className="shrink-0" />
+          <span>
+            Offline mode — showing cached active QR gate passes saved on this device. New requests and live updates resume automatically when online.
+          </span>
+        </div>
+      )}
+
       <div className="flex justify-between items-center">
         <div>
           <h2 className="text-2xl font-bold dark:text-white">My Gate Passes</h2>
@@ -128,23 +180,60 @@ const StudentDashboard = () => {
       </div>
 
       {activeTab === 'overview' ? (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          <div className="glass-card p-6 border-l-4 border-l-primary-500">
-            <h3 className="text-gray-500 dark:text-gray-400 text-sm font-medium">Total Requests</h3>
-            <p className="text-3xl font-bold text-gray-900 dark:text-white mt-2">{passes.length}</p>
+        <div className="space-y-6 mb-8">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="glass-card p-6 border-l-4 border-l-primary-500">
+              <h3 className="text-gray-500 dark:text-gray-400 text-sm font-medium">Total Requests</h3>
+              <p className="text-3xl font-bold text-gray-900 dark:text-white mt-2">{passes.length}</p>
+            </div>
+            <div className="glass-card p-6 border-l-4 border-l-yellow-500">
+              <h3 className="text-gray-500 dark:text-gray-400 text-sm font-medium">Pending</h3>
+              <p className="text-3xl font-bold text-gray-900 dark:text-white mt-2">
+                {passes.filter(p => p.status.includes('PENDING')).length}
+              </p>
+            </div>
+            <div className="glass-card p-6 border-l-4 border-l-green-500">
+              <h3 className="text-gray-500 dark:text-gray-400 text-sm font-medium">Approved</h3>
+              <p className="text-3xl font-bold text-gray-900 dark:text-white mt-2">
+                {passes.filter(p => p.status === 'APPROVED').length}
+              </p>
+            </div>
           </div>
-          <div className="glass-card p-6 border-l-4 border-l-yellow-500">
-            <h3 className="text-gray-500 dark:text-gray-400 text-sm font-medium">Pending</h3>
-            <p className="text-3xl font-bold text-gray-900 dark:text-white mt-2">
-              {passes.filter(p => p.status.includes('PENDING')).length}
-            </p>
-          </div>
-          <div className="glass-card p-6 border-l-4 border-l-green-500">
-            <h3 className="text-gray-500 dark:text-gray-400 text-sm font-medium">Approved</h3>
-            <p className="text-3xl font-bold text-gray-900 dark:text-white mt-2">
-              {passes.filter(p => p.status === 'APPROVED').length}
-            </p>
-          </div>
+
+          {activeQrPasses.length > 0 && (
+            <div className="glass-card p-6 border border-primary-200 dark:border-primary-800/40">
+              <h3 className="text-base font-bold dark:text-white mb-4 flex items-center gap-2">
+                <QrCode size={18} className="text-primary-600" /> Active Gate Passes (Available Offline)
+              </h3>
+              <div className="space-y-3">
+                {activeQrPasses.map((pass) => (
+                  <div
+                    key={pass.id}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-gray-50 dark:bg-gray-800/40 border border-gray-200 dark:border-gray-700/60"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-semibold text-sm text-zinc-900 dark:text-white">{pass.reason}</span>
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${getStatusColor(pass.status)}`}>
+                          {getStatusIcon(pass.status)}
+                          {formatStatus(pass.status)}
+                        </span>
+                      </div>
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+                        Out: {new Date(pass.out_date).toLocaleString()} • Expected In: {new Date(pass.return_date).toLocaleString()}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setSelectedPassForQr(pass)}
+                      className="inline-flex items-center justify-center px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg transition-colors text-sm font-medium shrink-0"
+                    >
+                      <QrCode size={16} className="mr-1.5" /> Show QR
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         <div className="space-y-4 mt-6">
@@ -202,7 +291,7 @@ const StudentDashboard = () => {
                         )}
                       </td>
                       <td className="p-4 text-sm text-right">
-                        {pass.status === 'APPROVED' && (
+                        {QR_READY_STATUSES.includes(pass.status) && pass.qr_token && (
                           <button 
                             onClick={() => setSelectedPassForQr(pass)}
                             className="inline-flex items-center px-3 py-1.5 bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400 rounded-lg hover:bg-primary-200 dark:hover:bg-primary-900/50 transition-colors font-medium"

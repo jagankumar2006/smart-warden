@@ -33,6 +33,13 @@ const useAuthStore = create((set) => ({
     }
     localStorage.removeItem('token');
     localStorage.removeItem('notif_banner_dismissed');
+    try {
+      Object.keys(localStorage)
+        .filter((k) => k.startsWith('sw_cached_qr_passes_'))
+        .forEach((k) => localStorage.removeItem(k));
+    } catch {
+      // Ignore storage errors
+    }
     set({
       user: null,
       token: null,
