@@ -244,6 +244,14 @@ const MentorDashboard = () => {
                           <button
                             type="button"
                             disabled={loadingId === pass.id}
+                            onClick={() => setRejectTarget(pass)}
+                            className="text-xs py-1 px-2.5 inline-flex items-center gap-1 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-900/20 dark:text-red-400 dark:hover:bg-red-900/40 font-medium transition-colors"
+                          >
+                            <X size={13} /> Reject
+                          </button>
+                          <button
+                            type="button"
+                            disabled={loadingId === pass.id}
                             onClick={() => handleAction(pass.id, 'approve')}
                             className="btn-primary text-xs py-1 px-2.5 inline-flex items-center gap-1"
                           >
