@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Check, X, FileText, User, Phone } from 'lucide-react';
+import { Check, X, FileText, User, Phone, MessageCircle, AlertTriangle, ShieldCheck } from 'lucide-react';
 import useAuthStore from '../../store/useAuthStore';
 import useToastStore from '../../store/useToastStore';
 import RejectReasonModal from '../../components/ui/RejectReasonModal';
@@ -9,6 +9,60 @@ import ExportControls from '../../components/ui/ExportControls';
 import AccountManagementPanel from '../../components/ui/AccountManagementPanel';
 import { DashboardSkeleton } from '../../components/ui/SkeletonLoader';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+
+const formatWhatsAppPhone = (rawNumber) => {
+  const digits = String(rawNumber || '').replace(/\D/g, '');
+  if (digits.length === 10) return `91${digits}`;
+  if (digits.length === 11 && digits.startsWith('0')) return `91${digits.slice(1)}`;
+  return digits.length >= 10 ? digits : null;
+};
+
+const formatDateTimeReadable = (value) =>
+  new Date(value).toLocaleString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  });
+
+const assessPassRisk = (pass, allPasses) => {
+  const triggers = [];
+  const outDate = new Date(pass.out_date);
+  const returnDate = new Date(pass.return_date);
+  const durationHours = (returnDate.getTime() - outDate.getTime()) / (1000 * 60 * 60);
+
+  if (outDate.toDateString() !== returnDate.toDateString() || durationHours > 12) {
+    triggers.push('Overnight / multi-day leave');
+  }
+
+  const outHour = outDate.getHours();
+  const returnHour = returnDate.getHours();
+  if (outHour >= 19 || outHour < 6 || returnHour >= 20 || returnHour < 6) {
+    triggers.push('Late-hour transit');
+  }
+
+  const hasOverdueHistory = allPasses.some(
+    (p) =>
+      p.student_id === pass.student_id &&
+      p.id !== pass.id &&
+      (p.status === 'OVERDUE' || (p.entry_time && new Date(p.entry_time) > new Date(p.return_date)))
+  );
+  if (hasOverdueHistory) {
+    triggers.push('Past late return');
+  }
+
+  const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const recentCount = allPasses.filter(
+    (p) => p.student_id === pass.student_id && new Date(p.created_at).getTime() >= sevenDaysAgo
+  ).length;
+  if (recentCount >= 3) {
+    triggers.push('Frequent requests (7d)');
+  }
+
+  return { isHighRisk: triggers.length > 0, triggers };
+};
 
 const MentorDashboard = () => {
   const [passes, setPasses] = useState([]);
@@ -64,6 +118,42 @@ const MentorDashboard = () => {
     } catch {
       addToast(`Parent mobile: ${parentNumber}`, 'info');
     }
+  };
+
+  const handleWhatsAppParent = (pass) => {
+    const rawNumber = pass.student?.parent_mobile_1 || pass.student?.emergency_contact;
+    const waPhone = formatWhatsAppPhone(rawNumber);
+    if (!waPhone) {
+      addToast('No valid parent mobile number registered for WhatsApp.', 'warning');
+      return;
+    }
+
+    const studentName = pass.student?.name || 'Student';
+    const outStr = formatDateTimeReadable(pass.out_date);
+    const returnStr = formatDateTimeReadable(pass.return_date);
+    const reason = pass.reason || 'Personal';
+
+    const message = [
+      'Karpagam Institute of Technology - Smart Warden Hostel Outpass',
+      '',
+      '[English]',
+      'Dear Parent,',
+      `Your ward ${studentName} has applied for a hostel outpass.`,
+      `• Out Time: ${outStr}`,
+      `• Expected Return: ${returnStr}`,
+      `• Reason: ${reason}`,
+      'Please reply YES if you are aware and approve this outing.',
+      '',
+      '[தமிழ்]',
+      'அன்புள்ள பெற்றோருக்கு,',
+      `உங்கள் மகன்/மகள் ${studentName} விடுதியிலிருந்து வெளியே செல்வதற்கான (Outpass) அனுமதி கோரியுள்ளார்.`,
+      `• வெளியே செல்லும் நேரம்: ${outStr}`,
+      `• திரும்பி வரும் நேரம்: ${returnStr}`,
+      `• காரணம்: ${reason}`,
+      'நீங்கள் இதற்கு சம்மதிக்கிறீர்கள் என்றால் YES என பதில் அனுப்பவும்.',
+    ].join('\n');
+
+    window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
   };
 
   const handleAction = async (id, action, rejectionReason = '') => {
@@ -214,17 +304,36 @@ const MentorDashboard = () => {
                   <thead>
                     <tr className="border-b border-zinc-200 dark:border-dark-border text-xs uppercase text-zinc-500">
                       <th className="py-2.5 pr-3">Student</th>
+                      <th className="py-2.5 pr-3">Risk Check</th>
                       <th className="py-2.5 pr-3">Reason</th>
                       <th className="py-2.5 pr-3">Out / Expected In</th>
                       <th className="py-2.5 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-zinc-100 dark:divide-dark-border">
-                    {pendingPasses.map((pass) => (
+                    {pendingPasses.map((pass) => {
+                      const risk = assessPassRisk(pass, passes);
+                      return (
                       <tr key={pass.id}>
                         <td className="py-3 pr-3 font-medium dark:text-white">
                           <div>{pass.student.name}</div>
                           <div className="text-xs text-zinc-500">{pass.student.hostel_block || '—'}</div>
+                        </td>
+                        <td className="py-3 pr-3">
+                          {risk.isHighRisk ? (
+                            <div>
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 whitespace-nowrap">
+                                <AlertTriangle size={12} /> Call Recommended
+                              </span>
+                              <div className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                                {risk.triggers.join(' • ')}
+                              </div>
+                            </div>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300 whitespace-nowrap">
+                              <ShieldCheck size={12} /> Low Risk (Routine)
+                            </span>
+                          )}
                         </td>
                         <td className="py-3 pr-3 text-xs text-zinc-600 dark:text-zinc-300 max-w-xs truncate">
                           {pass.reason}
@@ -233,11 +342,23 @@ const MentorDashboard = () => {
                           <div>Out: {new Date(pass.out_date).toLocaleString()}</div>
                           <div>In: {new Date(pass.return_date).toLocaleString()}</div>
                         </td>
-                        <td className="py-3 text-right space-x-2 whitespace-nowrap">
+                        <td className="py-3 text-right space-x-1.5 whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => handleWhatsAppParent(pass)}
+                            className="text-xs py-1 px-2.5 inline-flex items-center gap-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400 dark:hover:bg-emerald-900/40 font-medium transition-colors"
+                            title="Send bilingual Tamil & English confirmation on WhatsApp"
+                          >
+                            <MessageCircle size={13} /> WhatsApp
+                          </button>
                           <button
                             type="button"
                             onClick={() => handleCallParent(pass)}
-                            className="btn-secondary text-xs py-1 px-2.5 inline-flex items-center gap-1"
+                            className={`text-xs py-1 px-2.5 inline-flex items-center gap-1 rounded-lg font-medium transition-colors ${
+                              risk.isHighRisk
+                                ? 'bg-amber-100 text-amber-800 hover:bg-amber-200 dark:bg-amber-900/30 dark:text-amber-300'
+                                : 'btn-secondary'
+                            }`}
                           >
                             <Phone size={13} /> Call Parent
                           </button>
@@ -259,7 +380,8 @@ const MentorDashboard = () => {
                           </button>
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -279,7 +401,9 @@ const MentorDashboard = () => {
                   <p className="text-zinc-500 dark:text-zinc-400">No pending requests from your students.</p>
                 </div>
               ) : (
-                pendingPasses.map((pass) => (
+                pendingPasses.map((pass) => {
+                  const risk = assessPassRisk(pass, passes);
+                  return (
                   <motion.div
                     key={pass.id}
                     initial={{ opacity: 0, scale: 0.98 }}
@@ -316,6 +440,17 @@ const MentorDashboard = () => {
                     </div>
 
                     <div className="space-y-3 flex-1">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        {risk.isHighRisk ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
+                            <AlertTriangle size={14} /> Call Recommended: {risk.triggers.join(' • ')}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
+                            <ShieldCheck size={14} /> Low Risk — Routine Daytime Pass
+                          </span>
+                        )}
+                      </div>
                       <div>
                         <p className="text-xs text-zinc-500 dark:text-zinc-400 font-semibold uppercase">Reason</p>
                         <p className="text-sm text-zinc-800 dark:text-zinc-200 mt-1">{pass.reason}</p>
@@ -349,11 +484,23 @@ const MentorDashboard = () => {
                     <div className="mt-6 flex flex-wrap gap-2 pt-4 border-t border-zinc-100 dark:border-dark-border">
                       <button
                         type="button"
+                        onClick={() => handleWhatsAppParent(pass)}
+                        className="flex items-center justify-center px-3 py-2.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400 dark:hover:bg-emerald-900/40 text-sm font-medium transition-colors"
+                        title="Send bilingual Tamil & English confirmation on WhatsApp"
+                      >
+                        <MessageCircle size={16} className="mr-1.5" /> WhatsApp
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => handleCallParent(pass)}
-                        className="flex items-center justify-center px-3 py-2.5 btn-secondary text-sm"
+                        className={`flex items-center justify-center px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                          risk.isHighRisk
+                            ? 'bg-amber-100 text-amber-800 hover:bg-amber-200 dark:bg-amber-900/30 dark:text-amber-300'
+                            : 'btn-secondary'
+                        }`}
                         title="Copy parent's mobile number"
                       >
-                        <Phone size={16} className="mr-1.5 text-primary-600" /> Call Parent
+                        <Phone size={16} className="mr-1.5" /> Call Parent
                       </button>
                       <button
                         disabled={loadingId === pass.id}
@@ -371,7 +518,8 @@ const MentorDashboard = () => {
                       </button>
                     </div>
                   </motion.div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>
