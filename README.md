@@ -43,6 +43,17 @@ flowchart LR
 
 ---
 
+## Capacity & Reliability
+
+| Metric / Layer | Capacity & Reliability Features |
+| :--- | :--- |
+| **Supported Users** | Designed for **500–1,500+ campus users** (~50–150 concurrent active users on Render Free tier; scales higher on paid instances) and **100,000+ indexed gate pass records** in TiDB Cloud. |
+| **Database & Pool** | `mysql2` pool (`connectionLimit: 10`) with TLS/SSL and automatic retry on `PROTOCOL_CONNECTION_LOST` / `ECONNRESET`; 1-week default ledger queries + 30s throttled status sync. |
+| **Offline & Availability** | Service Worker (`sw.js`) app-shell cache + `localStorage` active QR cache keep student passes viewable offline at the gate; Vercel CDN serves static assets globally. |
+| **Fault & Abuse Protection** | Per-user/IP rate limiting (`trust proxy` enabled), `1 MB` upload cap (`5 MB` bulk import), Error Boundaries, and non-destructive 6-month archival (`archived_at`). |
+
+---
+
 ## Key Enterprise Features
 
 ### 1. Strict Account Provisioning Hierarchy
