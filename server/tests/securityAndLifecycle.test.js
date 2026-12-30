@@ -108,6 +108,7 @@ describe('Smart Warden — RBAC, Security, QR & Export Verification', () => {
         ['SECURITY', 'STUDENT'],
       ];
 
+      const dbSpy = jest.spyOn(db, 'execute').mockResolvedValue([{ affectedRows: 1 }]);
       for (const [creatorRole, targetRole] of forbiddenCases) {
         const req = {
           user: { userId: 'u1', role: creatorRole, department: 'CSE' },
@@ -118,6 +119,7 @@ describe('Smart Warden — RBAC, Security, QR & Export Verification', () => {
         await authController.createManagedAccount(req, res);
         expect(res.status).toHaveBeenCalledWith(403);
       }
+      dbSpy.mockRestore();
     });
   });
 
